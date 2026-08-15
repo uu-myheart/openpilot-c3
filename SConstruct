@@ -89,6 +89,7 @@ allowed_system_libs = {
   "EGL", "GLESv2", "GL",
   "Qt5Charts", "Qt5Core", "Qt5Gui", "Qt5Widgets",
   "dl", "drm", "gbm", "m", "pthread",
+  "usb-1.0",
 }
 
 def _resolve_lib(env, name):
@@ -149,6 +150,7 @@ env = Environment(
     "#rednose_repo",         # #include "rednose/..."
     "#rednose_repo/rednose", # #include "logger/..." (rednose package root)
     "#openpilot/cereal/gen/cpp",
+    "#third_party/linux/include",
     acados_include_dirs,
     [x.INCLUDE_DIR for x in pkgs],
     "#",

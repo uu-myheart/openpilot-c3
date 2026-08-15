@@ -15,6 +15,8 @@ from openpilot.common.hardware.base import HardwareBase, ThermalConfig, ThermalZ
 from openpilot.common.hardware.comma.pins import GPIO
 from openpilot.common.hardware.comma.amplifier import Amplifier
 
+LITE = os.getenv("LITE") is not None
+
 MODEM_STATE_PATH = "/dev/shm/modem"
 
 NetworkType = log.DeviceState.NetworkType
@@ -57,6 +59,65 @@ def get_default_route_iface():
     routes = [(int(route[6]), route[0]) for line in f.readlines()[1:] if (route := line.split())[1] == "00000000" and int(route[3], 16) & 0x1]
   return min(routes)[1] if routes else None
 
+_PANDA_MCU_CACHE_PATHS = (
+  "/persist/sp_dev_panda_mcu_type",
+  "/persist/dp_dev_panda_mcu_type",
+)
+
+
+def _read_panda_mcu_cache() -> str | None:
+  for path in _PANDA_MCU_CACHE_PATHS:
+    try:
+      value = Path(path).read_text(encoding="utf-8").strip()
+      if value in ("F4", "H7"):
+        return value
+    except OSError:
+      continue
+  return None
+
+
+def _query_internal_panda_mcu() -> str | None:
+  try:
+    from panda import Panda
+    p = Panda(cli=False)
+    try:
+      mcu = str(p.get_mcu_type())
+    finally:
+      p.close()
+  except Exception:
+    return None
+  if "F4" in mcu:
+    return "F4"
+  if "H7" in mcu:
+    return "H7"
+  return None
+
+
+@lru_cache(maxsize=1)
+def is_tici_dos() -> bool:
+  """True for comma three (C3) with internal F4 DOS panda."""
+  if os.getenv("TICI_DOS") == "1":
+    return True
+  if os.getenv("TICI_TRES") == "1":
+    return False
+  cached = _read_panda_mcu_cache()
+  if cached == "F4":
+    return True
+  if cached == "H7":
+    return False
+  device = get_device_type()
+  if device in ("tizi", "mici"):
+    return False
+  if device == "tici":
+    return True
+  queried = _query_internal_panda_mcu()
+  if queried == "F4":
+    return True
+  if queried == "H7":
+    return False
+  return False
+
+
 class HardwareComma(HardwareBase):
   """
     This platform covers the Snapdragon 845-based comma devices:
@@ -70,7 +131,7 @@ class HardwareComma(HardwareBase):
 
   @cached_property
   def amplifier(self):
-    if self.get_device_type() == "mici":
+    if self.get_device_type() == "mici" or LITE:
       return None
     return Amplifier()
 
@@ -108,7 +169,7 @@ class HardwareComma(HardwareBase):
       return int(f.read())
 
   def set_ir_power(self, percent: int):
-    if self.get_device_type() == "tizi":
+    if self.get_device_type() in ("tici", "tizi"):
       return
 
     value = int((percent / 100) * 300)
@@ -161,7 +222,7 @@ class HardwareComma(HardwareBase):
     return self.get_modem_state().get('imei', '')
 
   def get_network_info(self):
-    if self.get_device_type() == "mici":
+    if self.get_device_type() == "mici" or LITE:
       return None
 
     ms = self.get_modem_state()
@@ -242,6 +303,8 @@ class HardwareComma(HardwareBase):
     return super().get_network_metered(network_type)
 
   def get_modem_temperatures(self):
+    if LITE:
+      return []
     return self.get_modem_state().get('temperatures', [])
 
   def get_current_power_draw(self):
@@ -304,7 +367,7 @@ class HardwareComma(HardwareBase):
     if self.amplifier is not None:
       self.amplifier.set_global_shutdown(amp_disabled=powersave_enabled)
       if not powersave_enabled:
-        self.amplifier.initialize_configuration()
+        self.amplifier.initialize_configuration(self.get_device_type())
 
     # *** CPU config ***
 
@@ -342,7 +405,7 @@ class HardwareComma(HardwareBase):
 
   def initialize_hardware(self):
     if self.amplifier is not None:
-      self.amplifier.initialize_configuration()
+      self.amplifier.initialize_configuration(self.get_device_type())
 
     # Allow hardwared to write engagement status to kmsg
     subprocess.run("sudo chmod a+w /dev/kmsg", shell=True)
@@ -384,6 +447,10 @@ class HardwareComma(HardwareBase):
 
     # pandad core
     affine_irq(3, "spi_geni")         # SPI
+    # rick - for c3
+    if "tici" in self.get_device_type():
+      affine_irq(3, "xhci-hcd:usb3")  # aux panda USB (or potentially anything else on USB)
+      affine_irq(3, "xhci-hcd:usb1")  # internal panda USB (also modem)
     try:
       pid = subprocess.check_output(["pgrep", "-f", "spi0"], encoding='utf8').strip()
       subprocess.call(["sudo", "chrt", "-f", "-p", "1", pid])
@@ -394,6 +461,9 @@ class HardwareComma(HardwareBase):
   def get_modem_data_usage(self):
     ms = self.get_modem_state()
     return ms.get('tx_bytes', -1), ms.get('rx_bytes', -1)
+
+  def has_internal_panda(self):
+    return True
 
   def reset_internal_panda(self):
     gpio_init(GPIO.STM_RST_N, True)
