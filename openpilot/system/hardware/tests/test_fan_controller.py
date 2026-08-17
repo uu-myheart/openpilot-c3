@@ -3,7 +3,9 @@ from openpilot.common.parameterized import parameterized
 from openpilot.common.test import OpenpilotTestCase
 from openpilot.system.hardware.fan_controller import FanController
 
+
 ALL_CONTROLLERS = [FanController]
+
 
 class TestFanController(OpenpilotTestCase):
   def wind_up(self, controller, ignition=True):
@@ -18,7 +20,7 @@ class TestFanController(OpenpilotTestCase):
   def test_hot_onroad(self, controller_class):
     controller = controller_class(2)
     self.wind_up(controller)
-    assert controller.update(100, True) >= 70
+    assert controller.update(100, True) == 60
 
   @parameterized.expand(ALL_CONTROLLERS)
   def test_offroad_limits(self, controller_class):
@@ -36,7 +38,7 @@ class TestFanController(OpenpilotTestCase):
   def test_limited(self, controller_class):
     controller = controller_class(2)
     self.wind_up(controller, True)
-    assert controller.update(100, True) == 100
+    assert controller.update(100, True) == 60
 
   @parameterized.expand(ALL_CONTROLLERS)
   def test_windup_speed(self, controller_class):
@@ -44,4 +46,22 @@ class TestFanController(OpenpilotTestCase):
     self.wind_down(controller, True)
     for _ in range(10):
       controller.update(90, True)
-    assert controller.update(90, True) >= 60
+    assert controller.update(90, True) == 60
+
+  @parameterized.expand(ALL_CONTROLLERS)
+  def test_high_temp_hysteresis(self, controller_class):
+    controller = controller_class(2)
+
+    for _ in range(1000):
+      fan_speed = controller.update(89.0, True)
+    assert fan_speed == 40
+    assert not controller.high_temp_fan
+
+    assert controller.update(90.0, True) == 60
+    assert controller.high_temp_fan
+
+    assert controller.update(89.0, True) == 60
+    assert controller.high_temp_fan
+
+    assert controller.update(87.0, True) == 40
+    assert not controller.high_temp_fan

@@ -124,11 +124,13 @@ class Sidebar(Widget, SidebarSP):
 
   def _update_temperature_status(self, device_state):
     thermal_status = device_state.thermalStatus
+    cpu_temps = list(device_state.cpuTempC)
+    temp_value = f"{round(max(cpu_temps))}°C" if cpu_temps else "--°C"
 
     if thermal_status == ThermalStatus.ok:
-      self._temp_status.update(tr_noop("TEMP"), tr_noop("GOOD"), Colors.GOOD)
+      self._temp_status.update(tr_noop("TEMP"), temp_value, Colors.GOOD)
     else:
-      self._temp_status.update(tr_noop("TEMP"), tr_noop("HIGH"), Colors.DANGER)
+      self._temp_status.update(tr_noop("TEMP"), temp_value, Colors.DANGER)
 
   def _update_connection_status(self, device_state):
     last_ping = device_state.lastAthenaPingTime

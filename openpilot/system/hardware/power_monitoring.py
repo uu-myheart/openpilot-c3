@@ -113,6 +113,7 @@ class PowerMonitoring:
 
   # See if we need to shutdown
   def should_shutdown(self, ignition: bool, in_car: bool, offroad_timestamp: float | None, started_seen: bool):
+    return False
     if offroad_timestamp is None:
       return False
 
