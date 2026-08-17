@@ -75,6 +75,9 @@ def use_github_runner(started, params, CP: car.CarParams) -> bool:
 def use_copyparty(started, params, CP: car.CarParams) -> bool:
   return bool(params.get_bool("EnableCopyparty"))
 
+def use_c3_web(started, params, CP: car.CarParams) -> bool:
+  return bool(params.get("EnableC3Web", return_default=True))
+
 def sunnylink_ready_shim(started, params, CP: car.CarParams) -> bool:
   """Shim for sunnylink_ready to match the process manager signature."""
   return sunnylink_ready(params)
@@ -160,6 +163,7 @@ procs = [
   #PythonProcess("updated", "openpilot.system.updated.updated", only_offroad, enabled=not PC),
   #PythonProcess("uploader", "openpilot.system.loggerd.uploader", uploader_ready),
   #PythonProcess("statsd", "openpilot.sunnypilot.system.statsd", always_run),
+  PythonProcess("c3_webd", "openpilot.selfdrive.c3_web.c3_webd", use_c3_web),
 
   # debug procs
   NativeProcess("bridge", "openpilot/cereal/messaging", ["./bridge"], notcar),

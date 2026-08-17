@@ -1968,6 +1968,12 @@
               ]
             },
             {
+              "key": "EnableC3Web",
+              "widget": "toggle",
+              "title": "Enable C3 Web camera service",
+              "description": "Enables the local-network live camera viewer on port 8082. Recording, authentication, and network tunneling are not included."
+            },
+            {
               "key": "EnableCopyparty",
               "widget": "toggle",
               "title": "copyparty Service",

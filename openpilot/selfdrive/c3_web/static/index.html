@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#f8fafc">
+  <title>C3 实时画面</title>
+  <link rel="stylesheet" href="css/app.css?v=2">
+</head>
+<body>
+  <div class="min-h-screen">
+    <header class="sticky top-0 z-30 border-b border-slate-200/80 bg-white/85 backdrop-blur-xl">
+      <div class="mx-auto flex h-16 max-w-[1600px] items-center justify-between px-4 sm:px-6 lg:px-8">
+        <div class="flex items-center gap-3">
+          <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-950 text-xs font-black tracking-tight text-white">C3</div>
+          <div>
+            <div class="text-sm font-semibold tracking-tight text-slate-950">实时画面</div>
+            <div class="text-[11px] text-slate-500">Road · Driver · Wide</div>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 shadow-sm" aria-live="polite">
+          <span id="service-dot" class="h-2 w-2 rounded-full bg-amber-400"></span>
+          <span id="service-status">连接中</span>
+        </div>
+      </div>
+    </header>
+
+    <main class="mx-auto max-w-[1600px] px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+      <section class="grid gap-4 lg:grid-cols-2 xl:grid-cols-3" aria-label="实时摄像头">
+        <article class="camera-card lg:col-span-2 xl:row-span-2" data-camera="road">
+          <div class="flex items-center justify-between px-4 py-3.5 sm:px-5">
+            <div class="flex items-center gap-2.5">
+              <span id="cam-road-indicator" class="h-2.5 w-2.5 rounded-full bg-slate-300"></span>
+              <h2 class="text-sm font-semibold text-slate-900">道路摄像头</h2>
+            </div>
+            <span id="cam-road-status" class="font-mono text-[11px] text-slate-400">未连接</span>
+          </div>
+          <div class="camera-stage">
+            <img id="cam-road-img" class="camera-frame" alt="道路实时画面">
+            <div id="cam-road-placeholder" class="camera-placeholder">
+              <span class="camera-pulse"></span>
+              <span>连接后显示道路实时画面</span>
+            </div>
+          </div>
+        </article>
+
+        <article class="camera-card" data-camera="driver">
+          <div class="flex items-center justify-between px-4 py-3.5 sm:px-5">
+            <div class="flex items-center gap-2.5">
+              <span id="cam-driver-indicator" class="h-2.5 w-2.5 rounded-full bg-slate-300"></span>
+              <h2 class="text-sm font-semibold text-slate-900">驾驶员摄像头</h2>
+            </div>
+            <span id="cam-driver-status" class="font-mono text-[11px] text-slate-400">未连接</span>
+          </div>
+          <div class="camera-stage">
+            <img id="cam-driver-img" class="camera-frame" alt="驾驶员实时画面">
+            <div id="cam-driver-placeholder" class="camera-placeholder">
+              <span class="camera-pulse"></span>
+              <span>连接后显示车内实时画面</span>
+            </div>
+          </div>
+        </article>
+
+        <article class="camera-card" data-camera="wide_road">
+          <div class="flex items-center justify-between px-4 py-3.5 sm:px-5">
+            <div class="flex items-center gap-2.5">
+              <span id="cam-wide-road-indicator" class="h-2.5 w-2.5 rounded-full bg-slate-300"></span>
+              <h2 class="text-sm font-semibold text-slate-900">广角摄像头</h2>
+            </div>
+            <span id="cam-wide-road-status" class="font-mono text-[11px] text-slate-400">未连接</span>
+          </div>
+          <div class="camera-stage">
+            <img id="cam-wide-road-img" class="camera-frame" alt="广角道路实时画面">
+            <div id="cam-wide-road-placeholder" class="camera-placeholder">
+              <span class="camera-pulse"></span>
+              <span>连接后显示广角实时画面</span>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <section class="mt-5 flex flex-col gap-3 rounded-3xl border border-slate-200 bg-white p-3 shadow-sm sm:flex-row sm:items-center sm:justify-end" aria-label="实时画面控制">
+        <div class="flex items-center gap-2 rounded-2xl bg-slate-100 p-1.5">
+          <span class="pl-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">画质</span>
+          <div id="quality-options" class="flex flex-1 items-center justify-end gap-1" role="radiogroup" aria-label="画面质量">
+            <span class="px-3 py-2 text-xs text-slate-400">加载中</span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 sm:flex">
+          <button id="btn-live-connect" type="button" class="inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-slate-950 px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-400 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40">
+            <span class="h-2 w-2 rounded-full bg-emerald-400"></span>
+            连接画面
+          </button>
+          <button id="btn-live-disconnect" type="button" disabled class="inline-flex min-h-11 items-center justify-center rounded-2xl border border-slate-200 bg-white px-5 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-slate-300 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-300 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40">
+            断开
+          </button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast" class="pointer-events-none fixed bottom-5 left-1/2 z-50 hidden -translate-x-1/2 rounded-full bg-slate-950 px-4 py-2.5 text-sm font-medium text-white shadow-xl" role="status" aria-live="polite"></div>
+  <script src="js/app.js?v=1"></script>
+</body>
+</html>
