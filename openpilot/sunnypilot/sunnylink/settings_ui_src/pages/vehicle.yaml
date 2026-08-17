@@ -54,6 +54,9 @@ sections:
   - key: TeslaCoopSteering
     widget: toggle
     title: Cooperative Steering (Beta)
+    description: When sunnypilot is steering, blend driver steering-wheel torque
+      into the commanded angle. Replaces the previous LKAS-based mix with software
+      virtual torque blending.
     enablement:
     - $ref: '#/macros/offroad'
   - key: TeslaMadsScreenButton
