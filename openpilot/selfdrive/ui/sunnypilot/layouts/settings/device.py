@@ -46,10 +46,9 @@ class DeviceLayoutSP(DeviceLayout):
     self._always_offroad_btn = dual_button_item_sp(
       left_text=lambda: tr("Enable Always Offroad"),
       left_callback=self._handle_always_offroad,
-      right_text="",
-      right_callback=None,
+      right_text=lambda: "FSD-Lat",
+      right_callback=self._handle_fsd_lat,
     )
-    self._always_offroad_btn.action_item.right_button.set_visible(False)
 
     self._max_time_offroad = option_item_sp(
       title=lambda: tr("Max Time Offroad"),
@@ -181,6 +180,19 @@ class DeviceLayoutSP(DeviceLayout):
     gui_app.push_widget(ConfirmDialog(_offroad_mode_str, tr("Confirm"), callback=lambda result: _set_always_offroad(result)))
 
   @staticmethod
+  def _handle_fsd_lat():
+    if not ui_state.is_offroad():
+      gui_app.push_widget(alert_dialog(tr("Enable Always Offroad, or turn vehicle off to toggle FSD-Lat.")))
+      return
+    try:
+      enabled = not ui_state.params.get_bool("TeslaFsdBridgeLat")
+    except Exception:
+      enabled = True
+    ui_state.params.put_bool("TeslaFsdBridgeLat", enabled)
+    ui_state.params.remove("CarParamsCache")
+    ui_state.params.remove("CarParamsSPCache")
+
+  @staticmethod
   def _update_max_time_offroad_label(value: int) -> str:
     label = tr("Always On") if value == 0 else f"{value}" + tr("m") if value < 60 else f"{value // 60}" + tr("h")
     label += tr(" (Default)") if value == 1800 else ""
@@ -197,6 +209,13 @@ class DeviceLayoutSP(DeviceLayout):
     offroad_mode_btn_style = ButtonStyle.PRIMARY if always_offroad else ButtonStyle.DANGER
     self._always_offroad_btn.action_item.left_button.set_text(offroad_mode_btn_text)
     self._always_offroad_btn.action_item.left_button.set_button_style(offroad_mode_btn_style)
+
+    try:
+      fsd_lat = ui_state.params.get_bool("TeslaFsdBridgeLat")
+    except Exception:
+      fsd_lat = False
+    self._always_offroad_btn.action_item.right_button.set_button_style(ButtonStyle.PRIMARY if fsd_lat else ButtonStyle.NORMAL)
+    self._always_offroad_btn.action_item.right_button.set_enabled(ui_state.is_offroad())
 
     # Position
     if self._scroller._items.__contains__(self._always_offroad_btn):
