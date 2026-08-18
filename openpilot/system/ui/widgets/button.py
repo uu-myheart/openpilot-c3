@@ -43,6 +43,8 @@ BUTTON_TEXT_COLOR = {
 
 BUTTON_DISABLED_TEXT_COLORS = {
   ButtonStyle.TRANSPARENT_WHITE_TEXT: rl.WHITE,
+  # Muted on-state: keep PRIMARY hue so a locked toggle still reads as ON.
+  ButtonStyle.PRIMARY: rl.Color(198, 204, 228, 200),
 }
 
 BUTTON_BACKGROUND_COLORS = {
@@ -75,6 +77,7 @@ BUTTON_PRESSED_BACKGROUND_COLORS = {
 
 BUTTON_DISABLED_BACKGROUND_COLORS = {
   ButtonStyle.TRANSPARENT_WHITE_TEXT: rl.BLANK,
+  ButtonStyle.PRIMARY: rl.Color(56, 68, 148, 255),
 }
 
 
