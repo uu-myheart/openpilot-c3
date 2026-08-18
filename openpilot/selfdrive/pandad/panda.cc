@@ -156,6 +156,10 @@ void Panda::send_heartbeat(bool engaged, bool engaged_mads) {
   handle->control_write(0xf3, engaged, engaged_mads);
 }
 
+void Panda::send_tesla_feature_flags(uint32_t flags) {
+  handle->control_write(0xf4, (uint16_t)(flags & 0xFFFFU), (uint16_t)(flags >> 16));
+}
+
 void Panda::set_can_speed_kbps(uint16_t bus, uint16_t speed) {
   handle->control_write(0xde, bus, (speed * 10));
 }

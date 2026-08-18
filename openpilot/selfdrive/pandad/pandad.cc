@@ -330,7 +330,7 @@ void send_peripheral_state(Panda *panda, PubMaster *pm) {
   pm->send("peripheralState", msg);
 }
 
-void process_panda_state(std::vector<Panda *> &pandas, PubMaster *pm, bool engaged, bool engaged_mads, bool is_onroad, bool spoofing_started, bool always_offroad) {
+void process_panda_state(std::vector<Panda *> &pandas, PubMaster *pm, bool engaged, bool engaged_mads, uint32_t tesla_feature_flags, bool is_onroad, bool spoofing_started, bool always_offroad) {
   std::vector<std::string> connected_serials;
   for (Panda *p : pandas) {
     connected_serials.push_back(p->hw_serial());
@@ -368,6 +368,7 @@ void process_panda_state(std::vector<Panda *> &pandas, PubMaster *pm, bool engag
 
     for (const auto &panda : pandas) {
       panda->send_heartbeat(engaged, engaged_mads);
+      panda->send_tesla_feature_flags(tesla_feature_flags);
     }
   }
 }
@@ -466,6 +467,7 @@ void pandad_run(std::vector<Panda *> &pandas) {
   PubMaster pm({"can", "pandaStates", "peripheralState"});
   PandaSafety panda_safety(pandas);
   Panda *peripheral_panda = pandas[0];
+  Params params;
   bool engaged = false;
   bool engaged_mads = false;
   bool is_onroad = false;
@@ -489,7 +491,8 @@ void pandad_run(std::vector<Panda *> &pandas) {
       }
       engaged_mads = process_mads_heartbeat(&sm);
       always_offroad = panda_safety.getOffroadMode();
-      process_panda_state(pandas, &pm, engaged, engaged_mads, is_onroad, spoofing_started, always_offroad);
+      const uint32_t tesla_feature_flags = params.getBool("TeslaKillNag") ? 1U : 0U;
+      process_panda_state(pandas, &pm, engaged, engaged_mads, tesla_feature_flags, is_onroad, spoofing_started, always_offroad);
       panda_safety.configureSafetyMode(is_onroad);
     }
 

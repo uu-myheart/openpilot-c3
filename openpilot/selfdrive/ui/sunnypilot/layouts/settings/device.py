@@ -50,6 +50,14 @@ class DeviceLayoutSP(DeviceLayout):
       right_callback=self._handle_fsd_lat,
     )
 
+    self._kill_nag_btn = dual_button_item_sp(
+      left_text=lambda: "Kill Nag",
+      left_callback=self._handle_kill_nag,
+      right_text=lambda: "",
+      right_callback=None,
+    )
+    self._kill_nag_btn.action_item.right_button.set_visible(False)
+
     self._max_time_offroad = option_item_sp(
       title=lambda: tr("Max Time Offroad"),
       description=lambda: tr("Device will automatically shutdown after set time once the engine is turned off.\n(30h is the default)"),
@@ -193,6 +201,14 @@ class DeviceLayoutSP(DeviceLayout):
     ui_state.params.remove("CarParamsSPCache")
 
   @staticmethod
+  def _handle_kill_nag():
+    try:
+      enabled = not ui_state.params.get_bool("TeslaKillNag")
+    except Exception:
+      enabled = True
+    ui_state.params.put_bool("TeslaKillNag", enabled)
+
+  @staticmethod
   def _update_max_time_offroad_label(value: int) -> str:
     label = tr("Always On") if value == 0 else f"{value}" + tr("m") if value < 60 else f"{value // 60}" + tr("h")
     label += tr(" (Default)") if value == 1800 else ""
@@ -217,13 +233,23 @@ class DeviceLayoutSP(DeviceLayout):
     self._always_offroad_btn.action_item.right_button.set_button_style(ButtonStyle.PRIMARY if fsd_lat else ButtonStyle.NORMAL)
     self._always_offroad_btn.action_item.right_button.set_enabled(ui_state.is_offroad())
 
-    # Position
-    if self._scroller._items.__contains__(self._always_offroad_btn):
-      self._scroller._items.remove(self._always_offroad_btn)
+    try:
+      kill_nag = ui_state.params.get_bool("TeslaKillNag")
+    except Exception:
+      kill_nag = False
+    self._kill_nag_btn.action_item.left_button.set_button_style(ButtonStyle.PRIMARY if kill_nag else ButtonStyle.NORMAL)
+
+    # Position: Keep Always Offroad / FSD-Lat on row 1 and Kill Nag on the row below.
+    for item in (self._always_offroad_btn, self._kill_nag_btn):
+      if self._scroller._items.__contains__(item):
+        self._scroller._items.remove(item)
     if ui_state.is_offroad() and not always_offroad:
-      self._scroller._items.insert(len(self._scroller._items) - 1, self._always_offroad_btn)
+      insert_at = len(self._scroller._items) - 1
+      self._scroller._items.insert(insert_at, self._always_offroad_btn)
+      self._scroller._items.insert(insert_at + 1, self._kill_nag_btn)
     else:
       self._scroller._items.insert(0, self._always_offroad_btn)
+      self._scroller._items.insert(1, self._kill_nag_btn)
 
     # Quiet Mode button
     self._quiet_mode_and_dcam.action_item.left_button.set_button_style(ButtonStyle.PRIMARY if ui_state.params.get_bool("QuietMode") else ButtonStyle.NORMAL)
