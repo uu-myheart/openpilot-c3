@@ -11,7 +11,7 @@ from openpilot.common.hardware import HARDWARE
 from openpilot.system.ui.lib.application import gui_app
 from openpilot.system.ui.lib.multilang import tr
 from openpilot.system.ui.sunnypilot.widgets.list_view import option_item_sp, multiple_button_item_sp, button_item_sp, \
-  dual_button_item_sp, Spacer
+  dual_button_item_sp, triple_button_item_sp, Spacer
 from openpilot.system.ui.widgets import DialogResult
 from openpilot.system.ui.widgets.button import ButtonStyle
 from openpilot.system.ui.widgets.confirm_dialog import alert_dialog, ConfirmDialog
@@ -50,13 +50,14 @@ class DeviceLayoutSP(DeviceLayout):
       right_callback=self._handle_fsd_lat,
     )
 
-    self._kill_nag_btn = dual_button_item_sp(
+    self._kill_nag_btn = triple_button_item_sp(
       left_text=lambda: "Kill Nag",
       left_callback=self._handle_kill_nag,
-      right_text=lambda: "",
-      right_callback=None,
+      mid_text=lambda: "Indicator",
+      mid_callback=self._handle_fsd_turn_signal,
+      right_text=lambda: "Loggerd",
+      right_callback=self._handle_loggerd,
     )
-    self._kill_nag_btn.action_item.right_button.set_visible(False)
 
     self._max_time_offroad = option_item_sp(
       title=lambda: tr("Max Time Offroad"),
@@ -209,6 +210,22 @@ class DeviceLayoutSP(DeviceLayout):
     ui_state.params.put_bool("TeslaKillNag", enabled)
 
   @staticmethod
+  def _handle_fsd_turn_signal():
+    try:
+      enabled = not ui_state.params.get_bool("CancelFsdAutoTurnSignal")
+    except Exception:
+      enabled = True
+    ui_state.params.put_bool("CancelFsdAutoTurnSignal", enabled)
+
+  @staticmethod
+  def _handle_loggerd():
+    try:
+      enabled = not ui_state.params.get_bool("EnableLoggerd")
+    except Exception:
+      enabled = True
+    ui_state.params.put_bool("EnableLoggerd", enabled)
+
+  @staticmethod
   def _update_max_time_offroad_label(value: int) -> str:
     label = tr("Always On") if value == 0 else f"{value}" + tr("m") if value < 60 else f"{value // 60}" + tr("h")
     label += tr(" (Default)") if value == 1800 else ""
@@ -239,7 +256,19 @@ class DeviceLayoutSP(DeviceLayout):
       kill_nag = False
     self._kill_nag_btn.action_item.left_button.set_button_style(ButtonStyle.PRIMARY if kill_nag else ButtonStyle.NORMAL)
 
-    # Position: Keep Always Offroad / FSD-Lat on row 1 and Kill Nag on the row below.
+    try:
+      fsd_turn = ui_state.params.get_bool("CancelFsdAutoTurnSignal")
+    except Exception:
+      fsd_turn = False
+    self._kill_nag_btn.action_item.mid_button.set_button_style(ButtonStyle.PRIMARY if fsd_turn else ButtonStyle.NORMAL)
+
+    try:
+      loggerd = ui_state.params.get_bool("EnableLoggerd")
+    except Exception:
+      loggerd = False
+    self._kill_nag_btn.action_item.right_button.set_button_style(ButtonStyle.PRIMARY if loggerd else ButtonStyle.NORMAL)
+
+    # Position: row 1 Always Offroad / FSD-Lat; row 2 Kill Nag / Indicator / Loggerd.
     for item in (self._always_offroad_btn, self._kill_nag_btn):
       if self._scroller._items.__contains__(item):
         self._scroller._items.remove(item)

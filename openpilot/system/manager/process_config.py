@@ -26,8 +26,7 @@ def iscar(started: bool, params: Params, CP: car.CarParams) -> bool:
   return started and not CP.notCar
 
 def logging(started: bool, params: Params, CP: car.CarParams) -> bool:
-  run = (not CP.notCar) or not params.get_bool("DisableLogging")
-  return started and run
+  return started and params.get_bool("EnableLoggerd")
 
 def ublox_available() -> bool:
   return os.path.exists('/dev/ttyHS0') and not os.path.exists('/persist/comma/use-quectel-gps')
@@ -119,7 +118,7 @@ def not_(*fns):
 procs = [
   #DaemonProcess("manage_athenad", "openpilot.system.athena.manage_athenad", "AthenadPid"),
 
-  #NativeProcess("loggerd", "openpilot/system/loggerd", ["./loggerd"], logging),
+  NativeProcess("loggerd", "openpilot/system/loggerd", ["./loggerd"], logging),
   #NativeProcess("encoderd", "openpilot/system/loggerd", ["./encoderd"], only_onroad),
   #NativeProcess("stream_encoderd", "openpilot/system/loggerd", ["./encoderd", "--stream"], or_(and_(livestream, not_(iscar)), notcar)),
   PythonProcess("logmessaged", "openpilot.system.logmessaged", always_run),

@@ -125,6 +125,31 @@ class DualButtonActionSP(DualButtonAction):
     self.right_button.render(right_rect)
 
 
+class TripleButtonActionSP(ItemAction):
+  def __init__(self, left_text, mid_text, right_text, left_callback=None, mid_callback=None, right_callback=None,
+               enabled=True, border_radius=15):
+    super().__init__(width=0, enabled=enabled)
+    self.left_button = Button(left_text, click_callback=left_callback, button_style=ButtonStyle.NORMAL, text_padding=0)
+    self.mid_button = Button(mid_text, click_callback=mid_callback, button_style=ButtonStyle.NORMAL, text_padding=0)
+    self.right_button = Button(right_text, click_callback=right_callback, button_style=ButtonStyle.NORMAL, text_padding=0)
+    self.left_button._border_radius = self.mid_button._border_radius = self.right_button._border_radius = border_radius
+
+  def set_touch_valid_callback(self, touch_callback):
+    super().set_touch_valid_callback(touch_callback)
+    self.left_button.set_touch_valid_callback(touch_callback)
+    self.mid_button.set_touch_valid_callback(touch_callback)
+    self.right_button.set_touch_valid_callback(touch_callback)
+
+  def _render(self, rect: rl.Rectangle):
+    button_spacing = 20
+    button_height = 150
+    button_width = (rect.width - 2 * button_spacing) / 3
+    button_y = rect.y + (rect.height - button_height) / 2
+    self.left_button.render(rl.Rectangle(rect.x, button_y, button_width, button_height))
+    self.mid_button.render(rl.Rectangle(rect.x + button_width + button_spacing, button_y, button_width, button_height))
+    self.right_button.render(rl.Rectangle(rect.x + 2 * (button_width + button_spacing), button_y, button_width, button_height))
+
+
 class MultipleButtonActionSP(MultipleButtonAction):
   def __init__(self, buttons: Sequence[str | Callable[[], str]], button_width: int, selected_index: int = 0, callback: Callable | None = None,
                param: str | None = None):
@@ -396,6 +421,12 @@ def dual_button_item_sp(left_text: str | Callable[[], str], right_text: str | Ca
                         right_callback: Callable | None = None, description: str | Callable[[], str] | None = None,
                         enabled: bool | Callable[[], bool] = True, border_radius: int = 15) -> ListItemSP:
   action = DualButtonActionSP(left_text, right_text, left_callback, right_callback, enabled, border_radius)
+  return ListItemSP(title="", description=description, action_item=action)
+
+
+def triple_button_item_sp(left_text, mid_text, right_text, left_callback=None, mid_callback=None, right_callback=None,
+                          description=None, enabled=True, border_radius=15) -> ListItemSP:
+  action = TripleButtonActionSP(left_text, mid_text, right_text, left_callback, mid_callback, right_callback, enabled, border_radius)
   return ListItemSP(title="", description=description, action_item=action)
 
 
