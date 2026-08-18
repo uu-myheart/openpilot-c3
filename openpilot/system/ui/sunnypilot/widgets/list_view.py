@@ -18,7 +18,7 @@ from openpilot.system.ui.widgets.list_view import ListItem, ToggleAction, ItemAc
                                                   _resolve_value, BUTTON_WIDTH, BUTTON_HEIGHT, TEXT_PADDING, DualButtonAction
 from openpilot.system.ui.widgets.scroller_tici import LineSeparator, LINE_COLOR, LINE_PADDING
 from openpilot.system.ui.sunnypilot.lib.styles import style
-from openpilot.system.ui.sunnypilot.widgets.option_control import OptionControlSP, LABEL_WIDTH
+from openpilot.system.ui.sunnypilot.widgets.option_control import OptionControlSP, LABEL_WIDTH, BUTTON_WIDTH, BUTTON_SPACING, CONTAINER_PADDING
 
 
 class Spacer(Widget):
@@ -415,6 +415,54 @@ def button_item_sp(title: str | Callable[[], str], button_text: str | Callable[[
                    callback: Callable | None = None, enabled: bool | Callable[[], bool] = True) -> ListItemSP:
   action = ButtonActionSP(text=button_text, enabled=enabled)
   return ListItemSP(title=title, description=description, action_item=action, callback=callback)
+
+
+class DualOptionActionSP(ItemAction):
+  def __init__(self, left_option: OptionControlSP, right_option: OptionControlSP, enabled=True):
+    super().__init__(width=0, enabled=enabled)
+    self.left_option = left_option
+    self.right_option = right_option
+
+  def set_touch_valid_callback(self, touch_callback):
+    super().set_touch_valid_callback(touch_callback)
+    self.left_option.set_touch_valid_callback(touch_callback)
+    self.right_option.set_touch_valid_callback(touch_callback)
+
+  def _render(self, rect: rl.Rectangle):
+    spacing = 20
+    half = (rect.width - spacing) / 2
+    chrome = BUTTON_WIDTH * 2 + BUTTON_SPACING * 2 + CONTAINER_PADDING * 2
+    for option, x in ((self.left_option, rect.x), (self.right_option, rect.x + half + spacing)):
+      option.label_width = max(120, int(half - chrome))
+      option.render(rl.Rectangle(x, rect.y, half, rect.height))
+
+
+
+def dual_option_item_sp(left_title, left_param, right_title, right_param,
+                        min_value, max_value, value_change_step=1,
+                        enabled=True, use_float_scaling=False, on_value_changed=None,
+                        left_min=None, left_max=None, right_min=None, right_max=None,
+                        value_suffix="") -> ListItemSP:
+  def _label(title):
+    def _cb(value):
+      name = _resolve_value(title, "")
+      if use_float_scaling:
+        return f"{name}\n{value / 100.0:.2f}{value_suffix}"
+      return f"{name}\n{value}{value_suffix}"
+    return _cb
+
+  left = OptionControlSP(
+    left_param, left_min if left_min is not None else min_value,
+    left_max if left_max is not None else max_value, value_change_step,
+    enabled, on_value_changed, None, 200, use_float_scaling, _label(left_title),
+  )
+  right = OptionControlSP(
+    right_param, right_min if right_min is not None else min_value,
+    right_max if right_max is not None else max_value, value_change_step,
+    enabled, on_value_changed, None, 200, use_float_scaling, _label(right_title),
+  )
+  action = DualOptionActionSP(left, right, enabled)
+  return ListItemSP(title="", action_item=action)
 
 
 def dual_button_item_sp(left_text: str | Callable[[], str], right_text: str | Callable[[], str], left_callback: Callable | None = None,

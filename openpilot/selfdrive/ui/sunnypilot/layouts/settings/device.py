@@ -11,7 +11,7 @@ from openpilot.common.hardware import HARDWARE
 from openpilot.system.ui.lib.application import gui_app
 from openpilot.system.ui.lib.multilang import tr
 from openpilot.system.ui.sunnypilot.widgets.list_view import option_item_sp, multiple_button_item_sp, button_item_sp, \
-  dual_button_item_sp, triple_button_item_sp, Spacer
+  dual_button_item_sp, dual_option_item_sp, triple_button_item_sp, Spacer
 from openpilot.system.ui.widgets import DialogResult
 from openpilot.system.ui.widgets.button import ButtonStyle
 from openpilot.system.ui.widgets.confirm_dialog import alert_dialog, ConfirmDialog
@@ -42,12 +42,13 @@ class DeviceLayoutSP(DeviceLayout):
   def _initialize_items(self):
     DeviceLayout._initialize_items(self)
 
-    # Using dual button with no right button for better alignment
-    self._always_offroad_btn = dual_button_item_sp(
+    self._always_offroad_btn = triple_button_item_sp(
       left_text=lambda: tr("Enable Always Offroad"),
       left_callback=self._handle_always_offroad,
-      right_text=lambda: "FSD-Lat",
-      right_callback=self._handle_fsd_lat,
+      mid_text=lambda: "bridge lat",
+      mid_callback=self._handle_fsd_lat,
+      right_text=lambda: "bridge long",
+      right_callback=self._handle_bridge_long,
     )
 
     self._kill_nag_btn = triple_button_item_sp(
@@ -57,6 +58,39 @@ class DeviceLayoutSP(DeviceLayout):
       mid_callback=self._handle_fsd_turn_signal,
       right_text=lambda: "Loggerd",
       right_callback=self._handle_loggerd,
+    )
+
+    def _clear_carparams(_value=None):
+      ui_state.params.remove("CarParamsCache")
+      ui_state.params.remove("CarParamsSPCache")
+
+    self._accel_row = dual_option_item_sp(
+      left_title=lambda: "Accel Start",
+      left_param="TeslaFsdLongChillAccelMaxStart",
+      right_title=lambda: "Accel End",
+      right_param="TeslaFsdLongChillAccelMaxEnd",
+      min_value=40,
+      max_value=300,
+      value_change_step=4,
+      enabled=lambda: ui_state.is_offroad(),
+      use_float_scaling=True,
+      on_value_changed=_clear_carparams,
+    )
+    self._speed_row = dual_option_item_sp(
+      left_title=lambda: "Speed Start",
+      left_param="TeslaFsdLongChillSpeedStart",
+      right_title=lambda: "Speed End",
+      right_param="TeslaFsdLongChillSpeedEnd",
+      min_value=0,
+      max_value=150,
+      value_change_step=5,
+      enabled=lambda: ui_state.is_offroad(),
+      left_min=0,
+      left_max=145,
+      right_min=5,
+      right_max=150,
+      value_suffix=" km/h",
+      on_value_changed=_clear_carparams,
     )
 
     self._max_time_offroad = option_item_sp(
@@ -190,16 +224,19 @@ class DeviceLayoutSP(DeviceLayout):
 
   @staticmethod
   def _handle_fsd_lat():
-    if not ui_state.is_offroad():
-      gui_app.push_widget(alert_dialog(tr("Enable Always Offroad, or turn vehicle off to toggle FSD-Lat.")))
-      return
     try:
       enabled = not ui_state.params.get_bool("TeslaFsdBridgeLat")
     except Exception:
       enabled = True
     ui_state.params.put_bool("TeslaFsdBridgeLat", enabled)
-    ui_state.params.remove("CarParamsCache")
-    ui_state.params.remove("CarParamsSPCache")
+
+  @staticmethod
+  def _handle_bridge_long():
+    try:
+      enabled = not ui_state.params.get_bool("TeslaFsdLongChill")
+    except Exception:
+      enabled = True
+    ui_state.params.put_bool("TeslaFsdLongChill", enabled)
 
   @staticmethod
   def _handle_kill_nag():
@@ -247,8 +284,13 @@ class DeviceLayoutSP(DeviceLayout):
       fsd_lat = ui_state.params.get_bool("TeslaFsdBridgeLat")
     except Exception:
       fsd_lat = False
-    self._always_offroad_btn.action_item.right_button.set_button_style(ButtonStyle.PRIMARY if fsd_lat else ButtonStyle.NORMAL)
-    self._always_offroad_btn.action_item.right_button.set_enabled(ui_state.is_offroad())
+    self._always_offroad_btn.action_item.mid_button.set_button_style(ButtonStyle.PRIMARY if fsd_lat else ButtonStyle.NORMAL)
+
+    try:
+      fsd_long = ui_state.params.get_bool("TeslaFsdLongChill")
+    except Exception:
+      fsd_long = False
+    self._always_offroad_btn.action_item.right_button.set_button_style(ButtonStyle.PRIMARY if fsd_long else ButtonStyle.NORMAL)
 
     try:
       kill_nag = ui_state.params.get_bool("TeslaKillNag")
@@ -268,17 +310,18 @@ class DeviceLayoutSP(DeviceLayout):
       loggerd = False
     self._kill_nag_btn.action_item.right_button.set_button_style(ButtonStyle.PRIMARY if loggerd else ButtonStyle.NORMAL)
 
-    # Position: row 1 Always Offroad / FSD-Lat; row 2 Kill Nag / Indicator / Loggerd.
-    for item in (self._always_offroad_btn, self._kill_nag_btn):
+    # Row 1 Always Offroad / bridge lat / bridge long; row 2 Kill Nag / Indicator / Loggerd;
+    # row 3 Accel Start | Accel End; row 4 Speed Start | Speed End.
+    placed = (self._always_offroad_btn, self._kill_nag_btn, self._accel_row, self._speed_row)
+    for item in placed:
       if self._scroller._items.__contains__(item):
         self._scroller._items.remove(item)
     if ui_state.is_offroad() and not always_offroad:
       insert_at = len(self._scroller._items) - 1
-      self._scroller._items.insert(insert_at, self._always_offroad_btn)
-      self._scroller._items.insert(insert_at + 1, self._kill_nag_btn)
     else:
-      self._scroller._items.insert(0, self._always_offroad_btn)
-      self._scroller._items.insert(1, self._kill_nag_btn)
+      insert_at = 0
+    for offset, item in enumerate(placed):
+      self._scroller._items.insert(insert_at + offset, item)
 
     # Quiet Mode button
     self._quiet_mode_and_dcam.action_item.left_button.set_button_style(ButtonStyle.PRIMARY if ui_state.params.get_bool("QuietMode") else ButtonStyle.NORMAL)

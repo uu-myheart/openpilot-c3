@@ -491,7 +491,10 @@ void pandad_run(std::vector<Panda *> &pandas) {
       }
       engaged_mads = process_mads_heartbeat(&sm);
       always_offroad = panda_safety.getOffroadMode();
-      const uint32_t tesla_feature_flags = params.getBool("TeslaKillNag") ? 1U : 0U;
+      uint32_t tesla_feature_flags = params.getBool("TeslaKillNag") ? 1U : 0U;
+      if (params.getBool("TeslaFsdLongChill")) {
+        tesla_feature_flags |= 2U;
+      }
       process_panda_state(pandas, &pm, engaged, engaged_mads, tesla_feature_flags, is_onroad, spoofing_started, always_offroad);
       panda_safety.configureSafetyMode(is_onroad);
     }

@@ -147,15 +147,35 @@ class OptionControlSP(ItemAction):
     rl.draw_text_ex(self._font, text, rl.Vector2(text_x, text_y), BUTTON_FONT_SIZE, 0, text_color)
 
   def _render_value_label(self):
-    """Render the current value label"""
     text = self.get_displayed_value()
     text_color = style.ITEM_TEXT_COLOR if self.enabled else style.ITEM_DISABLED_TEXT_COLOR
+    lines = text.split("\n")
+    if len(lines) == 1:
+      title_font = VALUE_FONT_SIZE
+      value_font = VALUE_FONT_SIZE
+      title, value = "", lines[0]
+    else:
+      title_font = 36
+      value_font = VALUE_FONT_SIZE
+      title, value = lines[0], "\n".join(lines[1:])
 
-    text_size = measure_text_cached(self._font, text, VALUE_FONT_SIZE)
-    text_x = self.label_rect.x + (self.label_rect.width - text_size.x) / 2
-    text_y = self.label_rect.y + (self.label_rect.height - text_size.y) / 2
-
-    rl.draw_text_ex(self._font, text, rl.Vector2(text_x, text_y), VALUE_FONT_SIZE, 0, text_color)
+    if title:
+      title_size = measure_text_cached(self._font, title, title_font)
+      value_size = measure_text_cached(self._font, value, value_font)
+      gap = 4
+      total_h = title_size.y + value_size.y + gap
+      start_y = self.label_rect.y + (self.label_rect.height - total_h) / 2
+      rl.draw_text_ex(self._font, title,
+                      rl.Vector2(self.label_rect.x + (self.label_rect.width - title_size.x) / 2, start_y),
+                      title_font, 0, text_color)
+      rl.draw_text_ex(self._font, value,
+                      rl.Vector2(self.label_rect.x + (self.label_rect.width - value_size.x) / 2, start_y + title_size.y + gap),
+                      value_font, 0, text_color)
+    else:
+      text_size = measure_text_cached(self._font, value, value_font)
+      text_x = self.label_rect.x + (self.label_rect.width - text_size.x) / 2
+      text_y = self.label_rect.y + (self.label_rect.height - text_size.y) / 2
+      rl.draw_text_ex(self._font, value, rl.Vector2(text_x, text_y), value_font, 0, text_color)
 
   def _handle_mouse_release(self, mouse_pos: MousePos):
     if self._minus_enabled and rl.check_collision_point_rec(mouse_pos, self.minus_btn_rect):
