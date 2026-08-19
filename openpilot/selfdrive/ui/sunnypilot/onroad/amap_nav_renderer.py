@@ -107,10 +107,31 @@ class AmapNavRenderer(Widget):
       return f"{km:.0f} km" if meters >= 10000 else f"{km:.1f} km"
     return f"{max(0, meters)} m"
 
-  @staticmethod
-  def _pulse(frame: int) -> bool:
+  def _film_alpha(self) -> int:
     fps = max(1, int(gui_app.target_fps))
-    return frame % fps >= (fps / 2.5)
+    period = max(10, int(fps * 1.0))
+    phase = (self._overspeed_pulse_frame % period) / period
+    wave = 0.5 - 0.5 * math.cos(2.0 * math.pi * phase)
+    return int(40 + 96 * wave)
+
+  def draw_overspeed_film(self, rect: rl.Rectangle) -> None:
+    if not self._fresh or not self._overspeed():
+      self._overspeed_pulse_frame = 0
+      return
+    self._overspeed_pulse_frame += 1
+    alpha = self._film_alpha()
+    x, y = int(rect.x), int(rect.y)
+    w, h = int(rect.width), int(rect.height)
+    if w <= 0 or h <= 0:
+      return
+    edge = rl.Color(210, 18, 18, alpha)
+    clear = rl.Color(210, 18, 18, 0)
+    band_h = max(1, int(h * 0.30))
+    band_w = max(1, int(w * 0.20))
+    rl.draw_rectangle_gradient_v(x, y, w, band_h, edge, clear)
+    rl.draw_rectangle_gradient_v(x, y + h - band_h, w, band_h, clear, edge)
+    rl.draw_rectangle_gradient_h(x, y, band_w, h, edge, clear)
+    rl.draw_rectangle_gradient_h(x + w - band_w, y, band_w, h, clear, edge)
 
   def _overspeed(self) -> bool:
     if self._use_android_overspeed:
@@ -220,18 +241,8 @@ class AmapNavRenderer(Widget):
       )
       return
 
-    overspeed = self._overspeed()
-    if overspeed:
-      self._overspeed_pulse_frame += 1
-    else:
-      self._overspeed_pulse_frame = 0
-    pulse_bright = overspeed and self._pulse(self._overspeed_pulse_frame)
-    if overspeed:
-      accent = rl.Color(255, 40, 40, 255) if pulse_bright else rl.Color(200, 20, 20, 210)
-      divider = rl.Color(255, 40, 40, 200) if pulse_bright else rl.Color(200, 20, 20, 160)
-    else:
-      accent = rl.WHITE
-      divider = rl.Color(255, 255, 255, 155)
+    accent = rl.WHITE
+    divider = rl.Color(255, 255, 255, 155)
     recommended_color = rl.Color(80, 180, 255, 255)
 
     if self._has_next_turn:
