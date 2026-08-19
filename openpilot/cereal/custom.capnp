@@ -468,8 +468,43 @@ struct ModelDataV2SP @0xa1680744031fdb2d {
   }
 }
 
-struct CustomReserved10 @0xcb9fd56c7057593a {
+struct AmapNavigationState @0xcb9fd56c7057593a {
+  connected @0 :Bool;
+  lastMessageAgeMs @1 :UInt32;
+  timestampMs @2 :UInt64;
+  sequence @3 :UInt64;
+  navigationMode @4 :Text;
+  hasNextTurn @5 :Bool;
+  nextTurnType @6 :Int16;
+  nextTurnDistanceMeters @7 :Int32;
+  currentSpeedKph @8 :Float32;
+  hasSpeedLimit @9 :Bool;
+  speedLimitKph @10 :Int16;
+  isOverspeed @11 :Bool;
+  warningLevel @12 :UInt8;
+  lanes @13 :List(Lane);
+  cameras @14 :List(Camera);
+
+  struct Lane {
+    index @0 :UInt8;
+    actionsMask @1 :UInt16;
+    recommended @2 :Bool;
+    rawLaneType @3 :Int16;
+  }
+
+  struct Camera {
+    cameraType @0 :Int16;
+    hasDistance @1 :Bool;
+    distanceMeters @2 :Int32;
+    hasLimitSpeed @3 :Bool;
+    limitSpeedKph @4 :Int16;
+    hasAverageSpeed @5 :Bool;
+    averageSpeedKph @6 :Int16;
+    hasIntervalRemainDistance @7 :Bool;
+    intervalRemainDistanceMeters @8 :Int32;
+  }
 }
+
 
 struct CustomReserved11 @0xc2243c65e0340384 {
 }

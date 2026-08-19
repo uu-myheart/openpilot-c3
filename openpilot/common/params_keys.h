@@ -226,6 +226,7 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"SubaruStopAndGo", {PERSISTENT | BACKUP, BOOL, "0"}},
     {"SubaruStopAndGoManualParkingBrake", {PERSISTENT | BACKUP, BOOL, "0"}},
     {"EnableLoggerd", {PERSISTENT | BACKUP, BOOL, "0"}},
+    {"AmapOverspeedUseAndroid", {PERSISTENT | BACKUP, BOOL, "0"}},
     {"CancelFsdAutoTurnSignal", {PERSISTENT | BACKUP, BOOL, "0"}},
     {"TeslaCoopSteering", {PERSISTENT | BACKUP, BOOL, "0"}},
     {"TeslaFsdBridgeLat", {PERSISTENT | BACKUP, BOOL, "0"}},

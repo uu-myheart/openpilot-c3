@@ -60,6 +60,15 @@ class DeviceLayoutSP(DeviceLayout):
       right_callback=self._handle_loggerd,
     )
 
+    self._overspeed_sim_btn = triple_button_item_sp(
+      left_text=lambda: "Overspeed Android",
+      left_callback=self._handle_overspeed_sim,
+      mid_text=lambda: "",
+      right_text=lambda: "",
+    )
+    self._overspeed_sim_btn.action_item.mid_button.set_visible(False)
+    self._overspeed_sim_btn.action_item.right_button.set_visible(False)
+
     def _clear_carparams(_value=None):
       ui_state.params.remove("CarParamsCache")
       ui_state.params.remove("CarParamsSPCache")
@@ -263,6 +272,14 @@ class DeviceLayoutSP(DeviceLayout):
     ui_state.params.put_bool("EnableLoggerd", enabled)
 
   @staticmethod
+  def _handle_overspeed_sim():
+    try:
+      enabled = not ui_state.params.get_bool("AmapOverspeedUseAndroid")
+    except Exception:
+      enabled = True
+    ui_state.params.put_bool("AmapOverspeedUseAndroid", enabled)
+
+  @staticmethod
   def _update_max_time_offroad_label(value: int) -> str:
     label = tr("Always On") if value == 0 else f"{value}" + tr("m") if value < 60 else f"{value // 60}" + tr("h")
     label += tr(" (Default)") if value == 1800 else ""
@@ -310,9 +327,16 @@ class DeviceLayoutSP(DeviceLayout):
       loggerd = False
     self._kill_nag_btn.action_item.right_button.set_button_style(ButtonStyle.PRIMARY if loggerd else ButtonStyle.NORMAL)
 
+    try:
+      overspeed_sim = ui_state.params.get_bool("AmapOverspeedUseAndroid")
+    except Exception:
+      overspeed_sim = False
+    self._overspeed_sim_btn.action_item.left_button.set_button_style(ButtonStyle.PRIMARY if overspeed_sim else ButtonStyle.NORMAL)
+
     # Row 1 Always Offroad / bridge lat / bridge long; row 2 Kill Nag / Indicator / Loggerd;
-    # row 3 Accel Start | Accel End; row 4 Speed Start | Speed End.
-    placed = (self._always_offroad_btn, self._kill_nag_btn, self._accel_row, self._speed_row)
+    # row 3 Overspeed Android (same width as one triple button); then Accel / Speed.
+    placed = (self._always_offroad_btn, self._kill_nag_btn, self._overspeed_sim_btn,
+              self._accel_row, self._speed_row)
     for item in placed:
       if self._scroller._items.__contains__(item):
         self._scroller._items.remove(item)

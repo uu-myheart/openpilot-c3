@@ -145,9 +145,10 @@ class TripleButtonActionSP(ItemAction):
     button_height = 150
     button_width = (rect.width - 2 * button_spacing) / 3
     button_y = rect.y + (rect.height - button_height) / 2
-    self.left_button.render(rl.Rectangle(rect.x, button_y, button_width, button_height))
-    self.mid_button.render(rl.Rectangle(rect.x + button_width + button_spacing, button_y, button_width, button_height))
-    self.right_button.render(rl.Rectangle(rect.x + 2 * (button_width + button_spacing), button_y, button_width, button_height))
+    for i, btn in enumerate((self.left_button, self.mid_button, self.right_button)):
+      if not btn.is_visible:
+        continue
+      btn.render(rl.Rectangle(rect.x + i * (button_width + button_spacing), button_y, button_width, button_height))
 
 
 class MultipleButtonActionSP(MultipleButtonAction):
