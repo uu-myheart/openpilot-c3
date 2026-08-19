@@ -1,3 +1,4 @@
 [lfs]
-  url = http://192.168.51.168:8210
-  locksverify = false
+	url = https://gitlab.com/sunnypilot/public/sunnypilot-new-lfs.git/info/lfs
+	pushurl = ssh://git@gitlab.com/sunnypilot/public/sunnypilot-new-lfs.git
+	locksverify = false
