@@ -45,9 +45,9 @@ class DeviceLayoutSP(DeviceLayout):
     self._always_offroad_btn = triple_button_item_sp(
       left_text=lambda: tr("Enable Always Offroad"),
       left_callback=self._handle_always_offroad,
-      mid_text=lambda: "bridge lat",
+      mid_text=lambda: "lat:tesla" if ui_state.params.get_bool("TeslaFsdBridgeLat") else "lat:comma",
       mid_callback=self._handle_fsd_lat,
-      right_text=lambda: "bridge long",
+      right_text=lambda: "bridge stock long",
       right_callback=self._handle_bridge_long,
     )
 
@@ -63,10 +63,10 @@ class DeviceLayoutSP(DeviceLayout):
     self._overspeed_sim_btn = triple_button_item_sp(
       left_text=lambda: "Overspeed Android",
       left_callback=self._handle_overspeed_sim,
-      mid_text=lambda: "",
+      mid_text=lambda: "Alpha Longitudinal",
+      mid_callback=self._handle_alpha_longitudinal,
       right_text=lambda: "",
     )
-    self._overspeed_sim_btn.action_item.mid_button.set_visible(False)
     self._overspeed_sim_btn.action_item.right_button.set_visible(False)
 
     def _clear_carparams(_value=None):
@@ -280,6 +280,14 @@ class DeviceLayoutSP(DeviceLayout):
     ui_state.params.put_bool("AmapOverspeedUseAndroid", enabled)
 
   @staticmethod
+  def _handle_alpha_longitudinal():
+    if ui_state.engaged:
+      gui_app.push_widget(alert_dialog(tr("Disengage to Change Alpha Longitudinal")))
+      return
+    enabled = not ui_state.params.get_bool("AlphaLongitudinalEnabled")
+    ui_state.params.put_bool("AlphaLongitudinalEnabled", enabled)
+
+  @staticmethod
   def _update_max_time_offroad_label(value: int) -> str:
     label = tr("Always On") if value == 0 else f"{value}" + tr("m") if value < 60 else f"{value // 60}" + tr("h")
     label += tr(" (Default)") if value == 1800 else ""
@@ -301,6 +309,7 @@ class DeviceLayoutSP(DeviceLayout):
       fsd_lat = ui_state.params.get_bool("TeslaFsdBridgeLat")
     except Exception:
       fsd_lat = False
+    self._always_offroad_btn.action_item.mid_button.set_text("lat:tesla" if fsd_lat else "lat:comma")
     self._always_offroad_btn.action_item.mid_button.set_button_style(ButtonStyle.PRIMARY if fsd_lat else ButtonStyle.NORMAL)
 
     try:
@@ -333,8 +342,11 @@ class DeviceLayoutSP(DeviceLayout):
       overspeed_sim = False
     self._overspeed_sim_btn.action_item.left_button.set_button_style(ButtonStyle.PRIMARY if overspeed_sim else ButtonStyle.NORMAL)
 
+    alpha_long = ui_state.params.get_bool("AlphaLongitudinalEnabled")
+    self._overspeed_sim_btn.action_item.mid_button.set_button_style(ButtonStyle.PRIMARY if alpha_long else ButtonStyle.NORMAL)
+
     # Row 1 Always Offroad / bridge lat / bridge long; row 2 Kill Nag / Indicator / Loggerd;
-    # row 3 Overspeed Android (same width as one triple button); then Accel / Speed.
+    # row 3 Overspeed Android / Alpha Longitudinal; then Accel / Speed.
     placed = (self._always_offroad_btn, self._kill_nag_btn, self._overspeed_sim_btn,
               self._accel_row, self._speed_row)
     for item in placed:
