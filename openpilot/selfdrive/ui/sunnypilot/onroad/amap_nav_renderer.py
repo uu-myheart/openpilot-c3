@@ -12,14 +12,14 @@ from openpilot.system.ui.widgets import Widget
 
 # Layout: larger than OP Qt HUD so the turn arrow is not cramped against the distance.
 NAV_LEFT = 128
-DIST_FONT = 86
-WAIT_FONT = 48
-ICON_GAP = 44
-ICON_W = 160
-ICON_H = 132
-LANE_Y = 195
-LANE_SLOT = 160
-LANE_H = 138
+DIST_FONT = 103
+WAIT_FONT = 58
+ICON_GAP = 52
+ICON_W = 192
+ICON_H = 158
+LANE_Y = 258
+LANE_SLOT = 192
+LANE_H = 166
 class AmapNavRenderer(Widget):
   def __init__(self):
     super().__init__()

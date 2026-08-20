@@ -15,7 +15,7 @@ from openpilot.system.ui.lib.application import gui_app
 ATLAS_BASE = "navigation/lane_guidance_base.png"
 ATLAS_HI = "navigation/lane_guidance_hi.png"
 COLOR_DEFAULT = rl.WHITE
-COLOR_HIGHLIGHT = rl.Color(52, 117, 166, 255)
+COLOR_HIGHLIGHT = rl.Color(66, 149, 211, 255)
 ATLAS_MAP_RES = files("openpilot.selfdrive").joinpath("assets/navigation/lane_guidance.json")
 
 # Internal flags. Amap currently fills STRAIGHT/LEFT/RIGHT/UTURN(/UTURN_RIGHT).
