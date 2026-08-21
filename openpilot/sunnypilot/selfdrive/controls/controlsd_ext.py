@@ -18,6 +18,36 @@ from openpilot.sunnypilot.modeld_v2.modeld_base import ModelStateBase
 from openpilot.sunnypilot.selfdrive.controls.lib.blinker_pause_lateral import BlinkerPauseLateral
 from openpilot.sunnypilot.selfdrive.controls.lib.latcontrol_torque_v0 import LatControlTorque as LatControlTorqueV0
 
+FSD_TURN_SIGNAL_MODE_OFF = 0
+FSD_TURN_SIGNAL_MODE_ON = 1
+FSD_TURN_SIGNAL_MODE_TURN = 2
+
+# AMap Navi SDK 11.2 IconType values that use a conventional turn signal.
+# Straight/continue and roundabout maneuvers are deliberately excluded.
+AMAP_SIGNAL_TURN_TYPES = frozenset({2, 3, 4, 5, 6, 7, 8, 19, 65, 66})
+AMAP_TURN_SIGNAL_DISTANCE_METERS = 100
+AMAP_NAVIGATION_MAX_AGE_MS = 1500
+
+
+def amap_turn_signal_allowed(amap, message_valid: bool) -> bool:
+  """Return whether TURN mode should preserve the current FSD signal request."""
+  return bool(
+    message_valid and
+    amap.connected and
+    amap.lastMessageAgeMs <= AMAP_NAVIGATION_MAX_AGE_MS and
+    amap.hasNextTurn and
+    amap.nextTurnType in AMAP_SIGNAL_TURN_TYPES and
+    0 <= amap.nextTurnDistanceMeters < AMAP_TURN_SIGNAL_DISTANCE_METERS
+  )
+
+
+def should_cancel_fsd_turn_signal(mode: int, amap, message_valid: bool) -> bool:
+  if mode == FSD_TURN_SIGNAL_MODE_OFF:
+    return False
+  if mode == FSD_TURN_SIGNAL_MODE_ON:
+    return True
+  return not amap_turn_signal_allowed(amap, message_valid)
+
 
 class ControlsExt(ModelStateBase):
   def __init__(self, CP: structs.CarParams, params: Params):
@@ -25,14 +55,32 @@ class ControlsExt(ModelStateBase):
     self.CP = CP
     self.params = params
     self._param_update_time: float = 0.0
+    self.fsd_turn_signal_mode = self._read_fsd_turn_signal_mode()
     self.blinker_pause_lateral = BlinkerPauseLateral()
 
     cloudlog.info("controlsd_ext is waiting for CarParamsSP")
     self.CP_SP = messaging.log_from_bytes(params.get("CarParamsSP", block=True), custom.CarParamsSP)
     cloudlog.info("controlsd_ext got CarParamsSP")
 
-    self.sm_services_ext = ['radarState', 'selfdriveStateSP']
+    self.sm_services_ext = ['radarState', 'selfdriveStateSP', 'amapNavigationState']
     self.pm_services_ext = ['carControlSP']
+
+  def _read_fsd_turn_signal_mode(self) -> int:
+    raw_mode = self.params.get("FsdTurnSignalMode")
+    if raw_mode is None:
+      # One-time migration from the original boolean setting.
+      mode = FSD_TURN_SIGNAL_MODE_ON if self.params.get_bool("CancelFsdAutoTurnSignal") else FSD_TURN_SIGNAL_MODE_OFF
+      self.params.put("FsdTurnSignalMode", mode)
+    else:
+      try:
+        mode = int(raw_mode)
+      except (TypeError, ValueError):
+        mode = FSD_TURN_SIGNAL_MODE_OFF
+      mode = max(FSD_TURN_SIGNAL_MODE_OFF, min(FSD_TURN_SIGNAL_MODE_TURN, mode))
+
+    # Keep the old key synchronized for compatibility with older code/UI.
+    self.params.put_bool("CancelFsdAutoTurnSignal", mode != FSD_TURN_SIGNAL_MODE_OFF)
+    return mode
 
   def initialize_lateral_control(self, lac, CI, dt):
     enforce_torque_control = self.params.get_bool("EnforceTorqueControl")
@@ -50,6 +98,7 @@ class ControlsExt(ModelStateBase):
   def get_params_sp(self, sm: messaging.SubMaster) -> None:
     if time.monotonic() - self._param_update_time > PARAMS_UPDATE_PERIOD:
       self.blinker_pause_lateral.get_params()
+      self.fsd_turn_signal_mode = self._read_fsd_turn_signal_mode()
 
       if self.CP.lateralTuning.which() == 'torque':
         self.lat_delay = get_lat_delay(self.params, sm["lateralDelay"].lateralDelay)
@@ -87,6 +136,10 @@ class ControlsExt(ModelStateBase):
 
   def state_control_ext(self, sm: messaging.SubMaster) -> custom.CarControlSP:
     CC_SP = custom.CarControlSP.new_message()
+
+    CC_SP.cancelFsdAutoTurnSignal = should_cancel_fsd_turn_signal(
+      self.fsd_turn_signal_mode, sm['amapNavigationState'], sm.valid['amapNavigationState']
+    )
 
     self.get_lead_data(CC_SP.leadOne, sm['radarState'].leadOne)
     self.get_lead_data(CC_SP.leadTwo, sm['radarState'].leadTwo)

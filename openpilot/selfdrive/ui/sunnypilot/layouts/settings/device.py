@@ -18,6 +18,26 @@ from openpilot.system.ui.widgets.confirm_dialog import alert_dialog, ConfirmDial
 from openpilot.system.ui.widgets.list_view import text_item
 from openpilot.system.ui.widgets.scroller_tici import LineSeparator
 
+FSD_TURN_SIGNAL_MODE_OFF = 0
+FSD_TURN_SIGNAL_MODE_ON = 1
+FSD_TURN_SIGNAL_MODE_TURN = 2
+FSD_TURN_SIGNAL_MODE_LABELS = ("OFF", "ON", "TURN")
+
+
+def _read_fsd_turn_signal_mode() -> int:
+  raw_mode = ui_state.params.get("FsdTurnSignalMode")
+  if raw_mode is None:
+    mode = FSD_TURN_SIGNAL_MODE_ON if ui_state.params.get_bool("CancelFsdAutoTurnSignal") else FSD_TURN_SIGNAL_MODE_OFF
+    ui_state.params.put("FsdTurnSignalMode", mode)
+  else:
+    try:
+      mode = int(raw_mode)
+    except (TypeError, ValueError):
+      mode = FSD_TURN_SIGNAL_MODE_OFF
+    mode = max(FSD_TURN_SIGNAL_MODE_OFF, min(FSD_TURN_SIGNAL_MODE_TURN, mode))
+  return mode
+
+
 offroad_time_options = {
   0: 0,
   1: 5,
@@ -54,7 +74,7 @@ class DeviceLayoutSP(DeviceLayout):
     self._kill_nag_btn = triple_button_item_sp(
       left_text=lambda: "Kill Nag",
       left_callback=self._handle_kill_nag,
-      mid_text=lambda: "Indicator",
+      mid_text=lambda: f"Indicator:{FSD_TURN_SIGNAL_MODE_LABELS[_read_fsd_turn_signal_mode()]}",
       mid_callback=self._handle_fsd_turn_signal,
       right_text=lambda: "Loggerd",
       right_callback=self._handle_loggerd,
@@ -257,11 +277,9 @@ class DeviceLayoutSP(DeviceLayout):
 
   @staticmethod
   def _handle_fsd_turn_signal():
-    try:
-      enabled = not ui_state.params.get_bool("CancelFsdAutoTurnSignal")
-    except Exception:
-      enabled = True
-    ui_state.params.put_bool("CancelFsdAutoTurnSignal", enabled)
+    next_mode = (_read_fsd_turn_signal_mode() + 1) % 3
+    ui_state.params.put("FsdTurnSignalMode", next_mode)
+    ui_state.params.put_bool("CancelFsdAutoTurnSignal", next_mode != FSD_TURN_SIGNAL_MODE_OFF)
 
   @staticmethod
   def _handle_loggerd():
@@ -324,11 +342,11 @@ class DeviceLayoutSP(DeviceLayout):
       kill_nag = False
     self._kill_nag_btn.action_item.left_button.set_button_style(ButtonStyle.PRIMARY if kill_nag else ButtonStyle.NORMAL)
 
-    try:
-      fsd_turn = ui_state.params.get_bool("CancelFsdAutoTurnSignal")
-    except Exception:
-      fsd_turn = False
-    self._kill_nag_btn.action_item.mid_button.set_button_style(ButtonStyle.PRIMARY if fsd_turn else ButtonStyle.NORMAL)
+    fsd_turn_mode = _read_fsd_turn_signal_mode()
+    self._kill_nag_btn.action_item.mid_button.set_text(f"Indicator:{FSD_TURN_SIGNAL_MODE_LABELS[fsd_turn_mode]}")
+    self._kill_nag_btn.action_item.mid_button.set_button_style(
+      ButtonStyle.PRIMARY if fsd_turn_mode != FSD_TURN_SIGNAL_MODE_OFF else ButtonStyle.NORMAL
+    )
 
     try:
       loggerd = ui_state.params.get_bool("EnableLoggerd")

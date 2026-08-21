@@ -17,8 +17,7 @@ log = logging.getLogger("amap_navd")
 HOST = "0.0.0.0"
 PORT = 7766
 PATH = "/amap-navigation"
-PUBLISH_INTERVAL = 0.25
-CAN_POLL_INTERVAL = 0.2  # evaluate last-seen bit often; 568 frames can be sparse
+CAN_POLL_INTERVAL = 0.2
 MAX_MESSAGE_SIZE = 32 * 1024
 
 # Tesla UI_driverAssistMapData (BO_ 568 / 0x238) on vehicle bus1 (cereal src=1)
@@ -167,18 +166,12 @@ class AmapNavigationBridge:
       log.warning("cereal publish failed: %s", exc)
 
 
-  def poll_nav_route_active_edge(self) -> bool:
-    """Detect Tesla UI_navRouteActive falling edge on CAN bus1.
-
-    Simple logic:
-    - Read latest CAN 568 message.
-    - Keep previous UI_navRouteActive value.
-    - Trigger stop when state changes from 1 -> 0.
-    """
+  def update_nav_route_active(self) -> None:
+    """Store the latest Tesla UI_navRouteActive value from CAN bus1."""
     self.sm.update(0)
 
     if not self.sm.updated["can"]:
-      return False
+      return
 
     for c in self.sm["can"]:
       # User requirement: only use Tesla bus1.
@@ -192,32 +185,18 @@ class AmapNavigationBridge:
       if bit is None:
         continue
 
-      previous = self.prev_nav_route_active
-
       self.prev_nav_route_active = bit
 
-      if previous == 1 and bit == 0:
-        log.info(
-          "STOP_NAV: UI_navRouteActive falling edge bus=%s clients=%d mode=%s",
-          UI_MAP_DATA_BUS,
-          len(self.clients),
-          self.state.get("navigationMode"),
-        )
-        return True
 
-    return False
-
-
-  async def broadcast_stop_navigation(self) -> None:
-    if not self.clients:
-      log.warning("EDGE stopNavigation but no Android WS clients connected")
+  async def broadcast_can_state(self) -> None:
+    if not self.clients or self.prev_nav_route_active is None:
       return
     payload = json.dumps({
       "schemaVersion": 1,
-      "type": "command",
-      "command": "stopNavigation",
-      "reason": "teslaNavRouteInactive",
       "timestampMs": int(time.time() * 1000),
+      "data": {
+        "is_tesla_nav_active": bool(self.prev_nav_route_active),
+      },
     })
     dead: list[web.WebSocketResponse] = []
     sent = 0
@@ -229,11 +208,12 @@ class AmapNavigationBridge:
         await ws.send_str(payload)
         sent += 1
       except (ConnectionError, RuntimeError) as exc:
-        log.warning("send stopNavigation failed: %s", exc)
+        log.warning("send CAN state failed: %s", exc)
         dead.append(ws)
     for ws in dead:
       self.clients.discard(ws)
-    log.info("broadcast stopNavigation sent=%d dead=%d", sent, len(dead))
+    if dead:
+      log.info("broadcast CAN state sent=%d dead=%d", sent, len(dead))
 
 
 async def run_server() -> None:
@@ -250,6 +230,7 @@ async def run_server() -> None:
         if message.type == WSMsgType.TEXT:
           try:
             bridge.accept(message.data)
+            bridge.publish()
           except (json.JSONDecodeError, TypeError, ValueError):
             await ws.close(code=1003, message=b"invalid navigation payload")
             break
@@ -269,24 +250,16 @@ async def run_server() -> None:
   await site.start()
   log.info("listening on ws://%s:%s%s", HOST, PORT, PATH)
 
-  async def publish_loop() -> None:
-    """Publish Android navigation state to cereal periodically."""
-    while True:
-      bridge.publish()
-      await asyncio.sleep(PUBLISH_INTERVAL)
-
-
   async def can_monitor_loop() -> None:
-    """Monitor Tesla CAN and send stopNavigation on 1 -> 0 edge."""
+    """Send the latest Tesla CAN state to Android every 200 ms."""
     while True:
-      if bridge.poll_nav_route_active_edge():
-        await bridge.broadcast_stop_navigation()
+      bridge.update_nav_route_active()
+      await bridge.broadcast_can_state()
       await asyncio.sleep(CAN_POLL_INTERVAL)
 
 
   try:
     await asyncio.gather(
-      publish_loop(),
       can_monitor_loop(),
     )
   finally:
