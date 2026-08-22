@@ -32,6 +32,7 @@ VEHICLE_MARKER_RADIUS = 18.0
 VEHICLE_LOCATION_MAX_ACCURACY_METERS = 25.0
 VEHICLE_ROUTE_MAX_DISTANCE_METERS = 100.0
 METERS_PER_DEGREE = 111320.0
+ROUTE_TRAVELED_GRAY = rl.Color(120, 120, 120, 255)
 LANE_HIGHLIGHT_BLUE = rl.Color(66, 149, 211, 255)
 
 
@@ -63,6 +64,8 @@ class AmapNavRenderer(Widget):
     self._vehicle_latitude = 0.0
     self._vehicle_longitude = 0.0
     self._vehicle_route_point: tuple[float, float] | None = None
+    self._vehicle_route_segment_index: int | None = None
+    self._vehicle_route_segment_ratio = 0.0
 
   def _update_state(self) -> None:
     sm = ui_state.sm
@@ -122,6 +125,8 @@ class AmapNavRenderer(Widget):
     self._route_max_y = 0.0
     self._route_longitude_scale = 1.0
     self._vehicle_route_point = None
+    self._vehicle_route_segment_index = None
+    self._vehicle_route_segment_ratio = 0.0
     if not route.available or len(route.points) < 2:
       return
 
@@ -146,11 +151,14 @@ class AmapNavRenderer(Widget):
       self._route_max_y - self._vehicle_latitude,
     )
     nearest: tuple[float, float] | None = None
+    nearest_segment_index: int | None = None
+    nearest_segment_ratio = 0.0
     nearest_distance_sq = math.inf
-    for start, end in zip(self._route_points, self._route_points[1:], strict=False):
+    for segment_index, (start, end) in enumerate(zip(self._route_points, self._route_points[1:], strict=False)):
       dx = end[0] - start[0]
       dy = end[1] - start[1]
       length_sq = dx * dx + dy * dy
+      ratio = 0.0
       if length_sq == 0.0:
         candidate = start
       else:
@@ -160,10 +168,14 @@ class AmapNavRenderer(Widget):
       distance_sq = (vehicle[0] - candidate[0]) ** 2 + (vehicle[1] - candidate[1]) ** 2
       if distance_sq < nearest_distance_sq:
         nearest = candidate
+        nearest_segment_index = segment_index
+        nearest_segment_ratio = ratio
         nearest_distance_sq = distance_sq
 
     if nearest is not None and math.sqrt(nearest_distance_sq) * METERS_PER_DEGREE <= VEHICLE_ROUTE_MAX_DISTANCE_METERS:
       self._vehicle_route_point = nearest
+      self._vehicle_route_segment_index = nearest_segment_index
+      self._vehicle_route_segment_ratio = nearest_segment_ratio
 
   @staticmethod
   def _draw_text_centered(font, text: str, size: int, center: rl.Vector2, color: rl.Color) -> None:
@@ -193,12 +205,19 @@ class AmapNavRenderer(Widget):
     offset_x = rect.x + (rect.width - drawn_width) / 2
     offset_y = rect.y + (rect.height - drawn_height) / 2
 
-    previous = None
-    for x, y in self._route_points:
-      current = rl.Vector2(offset_x + x * scale, offset_y + y * scale)
-      if previous is not None:
-        rl.draw_line_ex(previous, current, ROUTE_LINE_WIDTH, rl.WHITE)
-      previous = current
+    screen_points = [rl.Vector2(offset_x + x * scale, offset_y + y * scale) for x, y in self._route_points]
+    for segment_index, (start, end) in enumerate(zip(screen_points, screen_points[1:], strict=False)):
+      if self._vehicle_route_segment_index is None or segment_index > self._vehicle_route_segment_index:
+        rl.draw_line_ex(start, end, ROUTE_LINE_WIDTH, rl.WHITE)
+      elif segment_index < self._vehicle_route_segment_index:
+        rl.draw_line_ex(start, end, ROUTE_LINE_WIDTH, ROUTE_TRAVELED_GRAY)
+      else:
+        marker = rl.Vector2(
+          start.x + (end.x - start.x) * self._vehicle_route_segment_ratio,
+          start.y + (end.y - start.y) * self._vehicle_route_segment_ratio,
+        )
+        rl.draw_line_ex(start, marker, ROUTE_LINE_WIDTH, ROUTE_TRAVELED_GRAY)
+        rl.draw_line_ex(marker, end, ROUTE_LINE_WIDTH, rl.WHITE)
 
     if self._vehicle_route_point is not None:
       marker = rl.Vector2(
