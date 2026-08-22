@@ -2641,7 +2641,7 @@ struct Event {
     liveMapDataSP @115 :Custom.LiveMapDataSP;
     modelDataV2SP @116 :Custom.ModelDataV2SP;
     amapNavigationState @136 :Custom.AmapNavigationState;
-    customReserved11 @137 :Custom.CustomReserved11;
+    amapRouteGeometry @137 :Custom.AmapRouteGeometry;
     customReserved12 @138 :Custom.CustomReserved12;
     customReserved13 @139 :Custom.CustomReserved13;
     customReserved14 @140 :Custom.CustomReserved14;

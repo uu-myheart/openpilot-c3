@@ -19,6 +19,7 @@ PORT = 7766
 PATH = "/amap-navigation"
 CAN_POLL_INTERVAL = 0.2
 MAX_MESSAGE_SIZE = 32 * 1024
+ROUTE_REPUBLISH_INTERVAL = 5.0
 
 # Tesla UI_driverAssistMapData (BO_ 568 / 0x238) on vehicle bus1 (cereal src=1)
 UI_MAP_DATA_ADDR = 568
@@ -26,6 +27,10 @@ UI_MAP_DATA_BUS = 1  # bus1 only (user requirement)
 # SG_ UI_navRouteActive : 29|1@1+ (intel) → byte 3, bit 5
 NAV_ROUTE_ACTIVE_BYTE = 3
 NAV_ROUTE_ACTIVE_SHIFT = 5
+
+# Tesla UI_locationStatus (BO_ 79 / 0x04F) on vehicle bus1.
+UI_LOCATION_STATUS_ADDR = 79
+VEHICLE_LOCATION_MAX_AGE_MS = 3000
 
 ACTION_BITS = {
   "STRAIGHT": 0x01,
@@ -77,25 +82,94 @@ def decode_nav_route_active(dat: bytes) -> int | None:
   return (dat[NAV_ROUTE_ACTIVE_BYTE] >> NAV_ROUTE_ACTIVE_SHIFT) & 1
 
 
+def sign_extend(value: int, bits: int) -> int:
+  sign_bit = 1 << (bits - 1)
+  return value - (1 << bits) if value & sign_bit else value
+
+
+def decode_vehicle_location(dat: bytes) -> tuple[float, float, float] | None:
+  if len(dat) < 8:
+    return None
+  raw = int.from_bytes(dat[:8], "little")
+  latitude = sign_extend(raw & ((1 << 28) - 1), 28) * 1e-6
+  longitude = sign_extend((raw >> 28) & ((1 << 29) - 1), 29) * 1e-6
+  accuracy = ((raw >> 57) & 0x7F) * 0.2
+  if not (-90.0 <= latitude <= 90.0 and -180.0 <= longitude <= 180.0):
+    return None
+  return latitude, longitude, accuracy
+
+
 class AmapNavigationBridge:
   def __init__(self) -> None:
-    self.pm = messaging.PubMaster(["amapNavigationState"])
+    self.pm = messaging.PubMaster(["amapNavigationState", "amapRouteGeometry"])
     self.connected = False
     self.last_received_monotonic = 0.0
     self.state: dict[str, Any] = {}
+    self.route: dict[str, Any] | None = None
+    self.last_route_publish_monotonic = 0.0
     self.clients: set[web.WebSocketResponse] = set()
     # None until first bus1 sample; track last confirmed active bit
     self.prev_nav_route_active: int | None = None
+    self.vehicle_location: tuple[float, float, float] | None = None
+    self.vehicle_location_monotonic = 0.0
 
     self.sm = messaging.SubMaster(["can"])
 
 
-  def accept(self, payload: str) -> None:
+  def accept(self, payload: str) -> str:
     document = json.loads(payload)
-    if document.get("schemaVersion") != 1 or not isinstance(document.get("state"), dict):
+    if document.get("schemaVersion") != 1:
       raise ValueError("unsupported navigation schema")
-    self.state = document["state"]
-    self.last_received_monotonic = time.monotonic()
+
+    if isinstance(document.get("state"), dict):
+      self.state = document["state"]
+      self.last_received_monotonic = time.monotonic()
+      return "state"
+
+    if isinstance(document.get("route"), dict):
+      self.route = self.validate_route(document["route"])
+      return "route"
+
+    raise ValueError("unsupported navigation payload")
+
+  @staticmethod
+  def validate_route(source: dict[str, Any]) -> dict[str, Any]:
+    available = bool(source.get("available", False))
+    revision = bounded_int(source.get("revision"), 0, 0, 2**64 - 1)
+    if not available:
+      return {
+        "revision": revision,
+        "available": False,
+        "pathId": 0,
+        "totalDistanceMeters": 0,
+        "sourcePointCount": 0,
+        "toleranceMeters": 0.0,
+        "points": [],
+      }
+
+    source_points = source.get("points")
+    if not isinstance(source_points, list) or len(source_points) < 2:
+      raise ValueError("route points missing")
+
+    points: list[tuple[float, float]] = []
+    for source_point in source_points:
+      if not isinstance(source_point, dict):
+        raise ValueError("invalid route point")
+      latitude = float(source_point.get("latitude"))
+      longitude = float(source_point.get("longitude"))
+      if not (-90.0 <= latitude <= 90.0 and -180.0 <= longitude <= 180.0):
+        raise ValueError("route point out of range")
+      points.append((latitude, longitude))
+
+    return {
+      "revision": revision,
+      "available": True,
+      "pathId": bounded_int(source.get("pathId"), 0, -(2**63), 2**63 - 1),
+      "totalDistanceMeters": bounded_int(source.get("totalDistanceMeters"), 0, 0, 2**32 - 1),
+      "sourcePointCount": bounded_int(source.get("sourcePointCount"), len(points), 0, 2**32 - 1),
+      "toleranceMeters": max(0.0, float(source.get("toleranceMeters") or 0.0)),
+      "points": points,
+    }
 
   def publish(self) -> None:
     now = time.monotonic()
@@ -122,6 +196,15 @@ class AmapNavigationBridge:
     nav.speedLimitKph = bounded_int(speed_limit, 0, -32768, 32767)
     nav.isOverspeed = bool(source.get("isOverspeed", False))
     nav.warningLevel = {"NONE": 0, "WARNING": 1, "CRITICAL": 2}.get(source.get("warningLevel"), 0)
+
+    vehicle_location_age_ms = 0xFFFFFFFF if self.vehicle_location_monotonic == 0 else bounded_int(
+      (now - self.vehicle_location_monotonic) * 1000, 0xFFFFFFFF, 0, 0xFFFFFFFF,
+    )
+    has_vehicle_location = self.vehicle_location is not None and vehicle_location_age_ms <= VEHICLE_LOCATION_MAX_AGE_MS
+    nav.hasVehicleLocation = has_vehicle_location
+    nav.vehicleLocationAgeMs = vehicle_location_age_ms
+    if self.vehicle_location is not None:
+      nav.vehicleLatitude, nav.vehicleLongitude, nav.vehicleLocationAccuracy = self.vehicle_location
 
     source_lanes = source.get("lanes") if isinstance(source.get("lanes"), list) else []
     visible_lanes: list[tuple[dict[str, Any], int]] = []
@@ -166,6 +249,35 @@ class AmapNavigationBridge:
       log.warning("cereal publish failed: %s", exc)
 
 
+  def publish_route(self, force: bool = False) -> None:
+    if self.route is None:
+      return
+    now = time.monotonic()
+    if not force and now - self.last_route_publish_monotonic < ROUTE_REPUBLISH_INTERVAL:
+      return
+
+    source = self.route
+    msg = messaging.new_message("amapRouteGeometry", valid=self.connected)
+    route = msg.amapRouteGeometry
+    route.revision = source["revision"]
+    route.available = source["available"]
+    route.pathId = source["pathId"]
+    route.totalDistanceMeters = source["totalDistanceMeters"]
+    route.sourcePointCount = source["sourcePointCount"]
+    route.toleranceMeters = source["toleranceMeters"]
+    source_points = source["points"]
+    points = route.init("points", len(source_points))
+    for index, (latitude, longitude) in enumerate(source_points):
+      points[index].latitude = latitude
+      points[index].longitude = longitude
+
+    try:
+      self.pm.send("amapRouteGeometry", msg)
+      self.last_route_publish_monotonic = now
+    except Exception as exc:  # noqa: BLE001 — keep WS/CAN path alive if another publisher exists
+      log.warning("route cereal publish failed: %s", exc)
+
+
   def update_nav_route_active(self) -> None:
     """Store the latest Tesla UI_navRouteActive value from CAN bus1."""
     self.sm.update(0)
@@ -178,14 +290,15 @@ class AmapNavigationBridge:
       if c.src != UI_MAP_DATA_BUS:
         continue
 
-      if c.address != UI_MAP_DATA_ADDR:
-        continue
-
-      bit = decode_nav_route_active(bytes(c.dat))
-      if bit is None:
-        continue
-
-      self.prev_nav_route_active = bit
+      if c.address == UI_MAP_DATA_ADDR:
+        bit = decode_nav_route_active(bytes(c.dat))
+        if bit is not None:
+          self.prev_nav_route_active = bit
+      elif c.address == UI_LOCATION_STATUS_ADDR:
+        location = decode_vehicle_location(bytes(c.dat))
+        if location is not None:
+          self.vehicle_location = location
+          self.vehicle_location_monotonic = time.monotonic()
 
 
   async def broadcast_can_state(self) -> None:
@@ -229,9 +342,13 @@ async def run_server() -> None:
       async for message in ws:
         if message.type == WSMsgType.TEXT:
           try:
-            bridge.accept(message.data)
-            bridge.publish()
-          except (json.JSONDecodeError, TypeError, ValueError):
+            message_kind = bridge.accept(message.data)
+            if message_kind == "state":
+              bridge.publish()
+              bridge.publish_route()
+            else:
+              bridge.publish_route(force=True)
+          except (json.JSONDecodeError, OverflowError, TypeError, ValueError):
             await ws.close(code=1003, message=b"invalid navigation payload")
             break
         elif message.type == WSMsgType.ERROR:

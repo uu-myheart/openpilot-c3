@@ -10,16 +10,31 @@ from openpilot.system.ui.lib.text_measure import measure_text_cached
 from openpilot.system.ui.widgets import Widget
 
 
-# Layout: larger than OP Qt HUD so the turn arrow is not cramped against the distance.
-NAV_LEFT = 128
+PANEL_PADDING = 64
+PANEL_WIDTH = 1200
+LIMIT_DIAMETER = 152
+LIMIT_RADIUS = LIMIT_DIAMETER / 2
+LIMIT_NAV_GAP = 48
+LIMIT_BLUE = rl.Color(0, 140, 255, 255)
 DIST_FONT = 103
 WAIT_FONT = 58
 ICON_GAP = 52
 ICON_W = 192
 ICON_H = 158
-LANE_Y = 258
-LANE_SLOT = 192
-LANE_H = 166
+LANE_ROW_Y = 196
+LANE_SLOT = 164
+LANE_INSET = 8
+LANE_H = 150
+ROUTE_ROW_GAP = 64
+ROUTE_PADDING = 20
+ROUTE_LINE_WIDTH = 16.0
+VEHICLE_MARKER_RADIUS = 18.0
+VEHICLE_LOCATION_MAX_ACCURACY_METERS = 25.0
+VEHICLE_ROUTE_MAX_DISTANCE_METERS = 100.0
+METERS_PER_DEGREE = 111320.0
+LANE_HIGHLIGHT_BLUE = rl.Color(66, 149, 211, 255)
+
+
 class AmapNavRenderer(Widget):
   def __init__(self):
     super().__init__()
@@ -37,9 +52,21 @@ class AmapNavRenderer(Widget):
     self._lanes: list[tuple[int, int]] = []
     self._cameras: list[object] = []
     self._speed_kph = 0.0
+    self._route_revision = -1
+    self._route_points: list[tuple[float, float]] = []
+    self._route_span_x = 0.0
+    self._route_span_y = 0.0
+    self._route_min_x = 0.0
+    self._route_max_y = 0.0
+    self._route_longitude_scale = 1.0
+    self._has_vehicle_location = False
+    self._vehicle_latitude = 0.0
+    self._vehicle_longitude = 0.0
+    self._vehicle_route_point: tuple[float, float] | None = None
 
   def _update_state(self) -> None:
     sm = ui_state.sm
+    self._update_route_geometry(sm)
     if sm.recv_frame.get("amapNavigationState", 0) == 0:
       self._fresh = False
       return
@@ -54,6 +81,11 @@ class AmapNavRenderer(Widget):
     self._overspeed_android = bool(amap.isOverspeed)
     self._has_speed_limit = bool(amap.hasSpeedLimit)
     self._speed_limit_kph = int(amap.speedLimitKph)
+    self._has_vehicle_location = bool(amap.hasVehicleLocation)
+    self._vehicle_latitude = float(amap.vehicleLatitude)
+    self._vehicle_longitude = float(amap.vehicleLongitude)
+    if self._has_vehicle_location and float(amap.vehicleLocationAccuracy) <= VEHICLE_LOCATION_MAX_ACCURACY_METERS:
+      self._update_vehicle_route_point()
     try:
       self._use_android_overspeed = ui_state.params.get_bool("AmapOverspeedUseAndroid")
     except Exception:
@@ -73,6 +105,107 @@ class AmapNavRenderer(Widget):
     car_state = sm["carState"]
     v_ego = car_state.vEgoCluster if car_state.vEgoCluster != 0.0 else car_state.vEgo
     self._speed_kph = max(0.0, float(v_ego) * CV.MS_TO_KPH)
+
+  def _update_route_geometry(self, sm) -> None:
+    if sm.recv_frame.get("amapRouteGeometry", 0) == 0:
+      return
+    route = sm["amapRouteGeometry"]
+    revision = int(route.revision)
+    if revision == self._route_revision:
+      return
+
+    self._route_revision = revision
+    self._route_points = []
+    self._route_span_x = 0.0
+    self._route_span_y = 0.0
+    self._route_min_x = 0.0
+    self._route_max_y = 0.0
+    self._route_longitude_scale = 1.0
+    self._vehicle_route_point = None
+    if not route.available or len(route.points) < 2:
+      return
+
+    source_points = [(float(point.latitude), float(point.longitude)) for point in route.points]
+    mean_latitude = sum(latitude for latitude, _ in source_points) / len(source_points)
+    self._route_longitude_scale = max(0.01, math.cos(math.radians(mean_latitude)))
+    projected = [(longitude * self._route_longitude_scale, latitude) for latitude, longitude in source_points]
+    self._route_min_x = min(point[0] for point in projected)
+    max_x = max(point[0] for point in projected)
+    min_y = min(point[1] for point in projected)
+    self._route_max_y = max(point[1] for point in projected)
+    self._route_span_x = max(max_x - self._route_min_x, 1e-9)
+    self._route_span_y = max(self._route_max_y - min_y, 1e-9)
+    self._route_points = [(x - self._route_min_x, self._route_max_y - y) for x, y in projected]
+
+  def _update_vehicle_route_point(self) -> None:
+    if len(self._route_points) < 2:
+      return
+
+    vehicle = (
+      self._vehicle_longitude * self._route_longitude_scale - self._route_min_x,
+      self._route_max_y - self._vehicle_latitude,
+    )
+    nearest: tuple[float, float] | None = None
+    nearest_distance_sq = math.inf
+    for start, end in zip(self._route_points, self._route_points[1:], strict=False):
+      dx = end[0] - start[0]
+      dy = end[1] - start[1]
+      length_sq = dx * dx + dy * dy
+      if length_sq == 0.0:
+        candidate = start
+      else:
+        ratio = ((vehicle[0] - start[0]) * dx + (vehicle[1] - start[1]) * dy) / length_sq
+        ratio = max(0.0, min(1.0, ratio))
+        candidate = (start[0] + ratio * dx, start[1] + ratio * dy)
+      distance_sq = (vehicle[0] - candidate[0]) ** 2 + (vehicle[1] - candidate[1]) ** 2
+      if distance_sq < nearest_distance_sq:
+        nearest = candidate
+        nearest_distance_sq = distance_sq
+
+    if nearest is not None and math.sqrt(nearest_distance_sq) * METERS_PER_DEGREE <= VEHICLE_ROUTE_MAX_DISTANCE_METERS:
+      self._vehicle_route_point = nearest
+
+  @staticmethod
+  def _draw_text_centered(font, text: str, size: int, center: rl.Vector2, color: rl.Color) -> None:
+    measured = measure_text_cached(font, text, size)
+    position = rl.Vector2(center.x - measured.x / 2, center.y - measured.y / 2)
+    rl.draw_text_ex(font, text, position, size, 0, color)
+
+  def _draw_speed_limit(self, left: int, top: int) -> None:
+    if not self._has_speed_limit or self._speed_limit_kph <= 0:
+      return
+    center = rl.Vector2(left + LIMIT_RADIUS, top + LIMIT_RADIUS)
+    rl.draw_circle_v(center, LIMIT_RADIUS, rl.WHITE)
+    rl.draw_ring(center, LIMIT_RADIUS * 0.72, LIMIT_RADIUS, 0, 360, 48, LIMIT_BLUE)
+    value = str(self._speed_limit_kph)
+    font_size = 62 if len(value) >= 3 else 74
+    self._draw_text_centered(self._font_black, value, font_size, center, rl.BLACK)
+
+  def _draw_route_overview(self, rect: rl.Rectangle) -> None:
+    if len(self._route_points) < 2 or rect.width <= ROUTE_PADDING * 2 or rect.height <= ROUTE_PADDING * 2:
+      return
+
+    available_width = rect.width - ROUTE_PADDING * 2
+    available_height = rect.height - ROUTE_PADDING * 2
+    scale = min(available_width / self._route_span_x, available_height / self._route_span_y)
+    drawn_width = self._route_span_x * scale
+    drawn_height = self._route_span_y * scale
+    offset_x = rect.x + (rect.width - drawn_width) / 2
+    offset_y = rect.y + (rect.height - drawn_height) / 2
+
+    previous = None
+    for x, y in self._route_points:
+      current = rl.Vector2(offset_x + x * scale, offset_y + y * scale)
+      if previous is not None:
+        rl.draw_line_ex(previous, current, ROUTE_LINE_WIDTH, rl.WHITE)
+      previous = current
+
+    if self._vehicle_route_point is not None:
+      marker = rl.Vector2(
+        offset_x + self._vehicle_route_point[0] * scale,
+        offset_y + self._vehicle_route_point[1] * scale,
+      )
+      rl.draw_circle_v(marker, VEHICLE_MARKER_RADIUS, LANE_HIGHLIGHT_BLUE)
 
   @staticmethod
   def _format_distance(meters: int) -> str:
@@ -124,16 +257,14 @@ class AmapNavRenderer(Widget):
     return limit_kph > 0 and self._speed_kph > float(limit_kph) + 2.0
 
   def _render(self, rect: rl.Rectangle) -> None:
-    content_left = int(rect.x + NAV_LEFT)
-    block_h = LANE_Y + LANE_H
-    content_top = int(rect.y + max(0, (rect.height - block_h) / 2))
-    content_width = min(1200, int(rect.width - NAV_LEFT - 40))
+    content_left = int(rect.x + PANEL_PADDING)
+    content_top = int(rect.y + PANEL_PADDING)
+    content_width = min(PANEL_WIDTH, int(rect.width - PANEL_PADDING * 2))
 
     if not self._fresh:
-      text = "WAITING FOR NAVIGATION DATA"
       rl.draw_text_ex(
         self._font_black,
-        text,
+        "WAITING FOR NAVIGATION DATA",
         rl.Vector2(content_left, content_top + 42),
         WAIT_FONT,
         0,
@@ -142,29 +273,36 @@ class AmapNavRenderer(Widget):
       return
 
     accent = rl.WHITE
-    divider = rl.Color(255, 255, 255, 155)
+    self._draw_speed_limit(content_left, content_top)
 
     if self._has_next_turn:
+      navigation_left = content_left + LIMIT_DIAMETER + LIMIT_NAV_GAP
       distance = self._format_distance(self._next_turn_distance_m)
-      dist_w = measure_text_cached(self._font_black, distance, DIST_FONT).x
+      distance_width = measure_text_cached(self._font_black, distance, DIST_FONT).x
       rl.draw_text_ex(
         self._font_black,
         distance,
-        rl.Vector2(content_left, content_top + 18),
+        rl.Vector2(navigation_left, content_top + 18),
         DIST_FONT,
         0,
         accent,
       )
-      icon_rect = rl.Rectangle(content_left + dist_w + ICON_GAP, content_top, ICON_W, ICON_H)
+      icon_rect = rl.Rectangle(navigation_left + distance_width + ICON_GAP, content_top, ICON_W, ICON_H)
       self._lane_icons.draw_turn_type(icon_rect, self._next_turn_type, accent)
 
     lane_count = len(self._lanes)
+    lane_top = content_top + LANE_ROW_Y
     if lane_count > 0:
-      lane_y = content_top + LANE_Y
       visible = min(lane_count, content_width // LANE_SLOT)
-      for i in range(visible):
-        slot_x = content_left + i * LANE_SLOT
-        allowed, recommended = self._lanes[i]
-        lane_rect = rl.Rectangle(slot_x + 16, lane_y, LANE_SLOT - 32, LANE_H)
+      for index in range(visible):
+        slot_x = content_left + index * LANE_SLOT
+        allowed, recommended = self._lanes[index]
+        lane_rect = rl.Rectangle(slot_x + LANE_INSET, lane_top, LANE_SLOT - LANE_INSET * 2, LANE_H)
         if allowed:
           self._lane_icons.draw_amap_lane(lane_rect, allowed, recommended, accent)
+
+    route_top = lane_top + LANE_H + ROUTE_ROW_GAP
+    route_height = max(0, int(rect.y + rect.height - PANEL_PADDING - route_top))
+    route_width = max(0, min(content_width, int(rect.width * 0.40 - PANEL_PADDING * 2)))
+    route_rect = rl.Rectangle(content_left, route_top, route_width, route_height)
+    self._draw_route_overview(route_rect)

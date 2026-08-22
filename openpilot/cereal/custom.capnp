@@ -485,6 +485,11 @@ struct AmapNavigationState @0xcb9fd56c7057593a {
   warningLevel @12 :UInt8;
   lanes @13 :List(Lane);
   cameras @14 :List(Camera);
+  hasVehicleLocation @15 :Bool;
+  vehicleLatitude @16 :Float64;
+  vehicleLongitude @17 :Float64;
+  vehicleLocationAccuracy @18 :Float32;
+  vehicleLocationAgeMs @19 :UInt32;
 
   struct Lane {
     index @0 :UInt8;
@@ -507,7 +512,19 @@ struct AmapNavigationState @0xcb9fd56c7057593a {
 }
 
 
-struct CustomReserved11 @0xc2243c65e0340384 {
+struct AmapRouteGeometry @0xc2243c65e0340384 {
+  revision @0 :UInt64;
+  available @1 :Bool;
+  pathId @2 :Int64;
+  totalDistanceMeters @3 :UInt32;
+  sourcePointCount @4 :UInt32;
+  toleranceMeters @5 :Float32;
+  points @6 :List(Point);
+
+  struct Point {
+    latitude @0 :Float64;
+    longitude @1 :Float64;
+  }
 }
 
 struct CustomReserved12 @0x9ccdc8676701b412 {

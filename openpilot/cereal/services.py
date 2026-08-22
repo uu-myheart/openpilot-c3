@@ -93,6 +93,7 @@ _services: dict[str, tuple] = {
   "liveMapDataSP": (True, 1., 1),
   "modelDataV2SP": (True, 20., None, QueueSize.BIG),
   "amapNavigationState": (True, 5., 5),
+  "amapRouteGeometry": (True, 0., 1),
   "liveLocationKalman": (True, 20.),
 
   # debug
