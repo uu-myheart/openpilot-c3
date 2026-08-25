@@ -85,9 +85,9 @@ class DeviceLayoutSP(DeviceLayout):
       left_callback=self._handle_overspeed_sim,
       mid_text=lambda: "Alpha Longitudinal",
       mid_callback=self._handle_alpha_longitudinal,
-      right_text=lambda: "",
+      right_text=lambda: "Traffic Light",
+      right_callback=self._handle_traffic_light,
     )
-    self._overspeed_sim_btn.action_item.right_button.set_visible(False)
 
     def _clear_carparams(_value=None):
       ui_state.params.remove("CarParamsCache")
@@ -298,6 +298,11 @@ class DeviceLayoutSP(DeviceLayout):
     ui_state.params.put_bool("AmapOverspeedUseAndroid", enabled)
 
   @staticmethod
+  def _handle_traffic_light():
+    enabled = not ui_state.params.get_bool("ShowTrafficLight")
+    ui_state.params.put_bool("ShowTrafficLight", enabled)
+
+  @staticmethod
   def _handle_alpha_longitudinal():
     if ui_state.engaged:
       gui_app.push_widget(alert_dialog(tr("Disengage to Change Alpha Longitudinal")))
@@ -363,8 +368,13 @@ class DeviceLayoutSP(DeviceLayout):
     alpha_long = ui_state.params.get_bool("AlphaLongitudinalEnabled")
     self._overspeed_sim_btn.action_item.mid_button.set_button_style(ButtonStyle.PRIMARY if alpha_long else ButtonStyle.NORMAL)
 
+    show_traffic_light = ui_state.params.get_bool("ShowTrafficLight")
+    self._overspeed_sim_btn.action_item.right_button.set_button_style(
+      ButtonStyle.PRIMARY if show_traffic_light else ButtonStyle.NORMAL
+    )
+
     # Row 1 Always Offroad / bridge lat / bridge long; row 2 Kill Nag / Indicator / Loggerd;
-    # row 3 Overspeed Android / Alpha Longitudinal; then Accel / Speed.
+    # row 3 Overspeed Android / Alpha Longitudinal / Traffic Light; then Accel / Speed.
     placed = (self._always_offroad_btn, self._kill_nag_btn, self._overspeed_sim_btn,
               self._accel_row, self._speed_row)
     for item in placed:
