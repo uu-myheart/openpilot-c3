@@ -498,6 +498,9 @@ void pandad_run(std::vector<Panda *> &pandas) {
       if (params.getBool("AlphaLongitudinalEnabled")) {
         tesla_feature_flags |= 4U;
       }
+      if (params.getBool("TeslaFsdBridgeLat")) {
+        tesla_feature_flags |= 8U;
+      }
       process_panda_state(pandas, &pm, engaged, engaged_mads, tesla_feature_flags, is_onroad, spoofing_started, always_offroad);
       panda_safety.configureSafetyMode(is_onroad);
     }
