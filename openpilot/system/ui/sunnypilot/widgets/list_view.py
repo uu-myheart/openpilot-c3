@@ -418,6 +418,37 @@ def button_item_sp(title: str | Callable[[], str], button_text: str | Callable[[
   return ListItemSP(title=title, description=description, action_item=action, callback=callback)
 
 
+class ButtonDualOptionActionSP(ItemAction):
+  def __init__(self, button_text, button_callback, min_option: OptionControlSP, max_option: OptionControlSP, enabled=True):
+    super().__init__(width=0, enabled=enabled)
+    self.left_button = Button(button_text, click_callback=button_callback, button_style=ButtonStyle.NORMAL, text_padding=0)
+    self.left_button._border_radius = 15
+    self.min_option = min_option
+    self.max_option = max_option
+
+  def set_touch_valid_callback(self, touch_callback):
+    super().set_touch_valid_callback(touch_callback)
+    self.left_button.set_touch_valid_callback(touch_callback)
+    self.min_option.set_touch_valid_callback(touch_callback)
+    self.max_option.set_touch_valid_callback(touch_callback)
+
+  def _render(self, rect: rl.Rectangle):
+    self.left_button.set_enabled(self.enabled)
+    spacing = 20
+    available_width = rect.width - spacing * 2
+    button_width = available_width * 0.28
+    option_width = (available_width - button_width) / 2
+    button_height = 150
+    button_y = rect.y + (rect.height - button_height) / 2
+    self.left_button.render(rl.Rectangle(rect.x, button_y, button_width, button_height))
+
+    chrome = BUTTON_WIDTH * 2 + BUTTON_SPACING * 2 + CONTAINER_PADDING * 2
+    for index, option in enumerate((self.min_option, self.max_option)):
+      option.label_width = max(100, int(option_width - chrome))
+      option_x = rect.x + button_width + spacing + index * (option_width + spacing)
+      option.render(rl.Rectangle(option_x, rect.y, option_width, rect.height))
+
+
 class DualOptionActionSP(ItemAction):
   def __init__(self, left_option: OptionControlSP, right_option: OptionControlSP, enabled=True):
     super().__init__(width=0, enabled=enabled)
@@ -437,6 +468,34 @@ class DualOptionActionSP(ItemAction):
       option.label_width = max(120, int(half - chrome))
       option.render(rl.Rectangle(x, rect.y, half, rect.height))
 
+
+
+def button_dual_option_item_sp(button_text, button_callback,
+                               min_title, min_param, max_title, max_param,
+                               min_value, max_value, value_change_step=1,
+                               enabled=True, min_min=None, min_max=None,
+                               max_min=None, max_max=None, value_suffix="",
+                               use_float_scaling=False) -> ListItemSP:
+  def _label(title):
+    def _cb(value):
+      name = _resolve_value(title, "")
+      if use_float_scaling:
+        return f"{name}\n{value / 100.0:.2f}{value_suffix}"
+      return f"{name}\n{value}{value_suffix}"
+    return _cb
+
+  min_option = OptionControlSP(
+    min_param, min_min if min_min is not None else min_value,
+    min_max if min_max is not None else max_value, value_change_step,
+    enabled, None, None, 160, use_float_scaling, _label(min_title),
+  )
+  max_option = OptionControlSP(
+    max_param, max_min if max_min is not None else min_value,
+    max_max if max_max is not None else max_value, value_change_step,
+    enabled, None, None, 160, use_float_scaling, _label(max_title),
+  )
+  action = ButtonDualOptionActionSP(button_text, button_callback, min_option, max_option, enabled)
+  return ListItemSP(title="", action_item=action)
 
 
 def dual_option_item_sp(left_title, left_param, right_title, right_param,

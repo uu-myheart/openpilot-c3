@@ -308,6 +308,7 @@ class Car:
       # sunnypilot
       self.dynamic_experimental_control = self.params.get_bool("DynamicExperimentalControl")
       self.v_cruise_helper.read_custom_set_speed_params()
+      self.CI.CC.update_params(self.params)
 
       time.sleep(0.1)
 

@@ -11,7 +11,7 @@ from openpilot.common.hardware import HARDWARE
 from openpilot.system.ui.lib.application import gui_app
 from openpilot.system.ui.lib.multilang import tr
 from openpilot.system.ui.sunnypilot.widgets.list_view import option_item_sp, multiple_button_item_sp, button_item_sp, \
-  dual_button_item_sp, dual_option_item_sp, triple_button_item_sp, Spacer
+  dual_button_item_sp, dual_option_item_sp, triple_button_item_sp, button_dual_option_item_sp, Spacer
 from openpilot.system.ui.widgets import DialogResult
 from openpilot.system.ui.widgets.button import ButtonStyle
 from openpilot.system.ui.widgets.confirm_dialog import alert_dialog, ConfirmDialog
@@ -93,6 +93,24 @@ class DeviceLayoutSP(DeviceLayout):
       ui_state.params.remove("CarParamsCache")
       ui_state.params.remove("CarParamsSPCache")
 
+    self._jerk_limit_row = button_dual_option_item_sp(
+      button_text=lambda: "Jerk Limit",
+      button_callback=self._handle_jerk_limit,
+      min_title=lambda: "Jerk Min",
+      min_param="TeslaFsdJerkMin",
+      max_title=lambda: "Jerk Max",
+      max_param="TeslaFsdJerkMax",
+      min_value=-1536,
+      max_value=1524,
+      value_change_step=12,
+      enabled=lambda: ui_state.is_offroad(),
+      min_min=-1536,
+      min_max=0,
+      max_min=0,
+      max_max=1524,
+      value_suffix=" m/s³",
+      use_float_scaling=True,
+    )
     self._accel_row = dual_option_item_sp(
       left_title=lambda: "Accel Start",
       left_param="TeslaFsdLongChillAccelMaxStart",
@@ -268,6 +286,14 @@ class DeviceLayoutSP(DeviceLayout):
     ui_state.params.put_bool("TeslaFsdLongChill", enabled)
 
   @staticmethod
+  def _handle_jerk_limit():
+    if not ui_state.is_offroad():
+      return
+
+    enabled = not ui_state.params.get_bool("TeslaFsdJerkLimit")
+    ui_state.params.put_bool("TeslaFsdJerkLimit", enabled)
+
+  @staticmethod
   def _handle_kill_nag():
     try:
       enabled = not ui_state.params.get_bool("TeslaKillNag")
@@ -373,10 +399,15 @@ class DeviceLayoutSP(DeviceLayout):
       ButtonStyle.PRIMARY if show_traffic_light else ButtonStyle.NORMAL
     )
 
+    jerk_limit = ui_state.params.get_bool("TeslaFsdJerkLimit")
+    self._jerk_limit_row.action_item.left_button.set_button_style(
+      ButtonStyle.PRIMARY if jerk_limit else ButtonStyle.NORMAL
+    )
+
     # Row 1 Always Offroad / bridge lat / bridge long; row 2 Kill Nag / Indicator / Loggerd;
-    # row 3 Overspeed Android / Alpha Longitudinal / Traffic Light; then Accel / Speed.
+    # row 3 Overspeed Android / Alpha Longitudinal / Traffic Light; then Jerk Limit / Accel / Speed.
     placed = (self._always_offroad_btn, self._kill_nag_btn, self._overspeed_sim_btn,
-              self._accel_row, self._speed_row)
+              self._jerk_limit_row, self._accel_row, self._speed_row)
     for item in placed:
       if self._scroller._items.__contains__(item):
         self._scroller._items.remove(item)
