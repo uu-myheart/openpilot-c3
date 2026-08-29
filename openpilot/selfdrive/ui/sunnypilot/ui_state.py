@@ -55,6 +55,7 @@ class UIStateSP:
     self.rainbow_path: bool = False
     self.road_name_toggle: bool = False
     self.show_traffic_light: bool = False
+    self.tesla_209_debug_window: bool = False
     self.rocket_fuel: bool = False
     self.speed_limit_mode = None
     self.standstill_timer: bool = False
@@ -163,6 +164,7 @@ class UIStateSP:
     self.rainbow_path = self.params.get_bool("RainbowMode")
     self.road_name_toggle = self.params.get_bool("RoadNameToggle")
     self.show_traffic_light = self.params.get_bool("ShowTrafficLight")
+    self.tesla_209_debug_window = self.params.get_bool("Tesla209DebugWindow")
     self.rocket_fuel = self.params.get_bool("RocketFuel")
     self.speed_limit_mode = self.params.get("SpeedLimitMode", return_default=True)
     self.standstill_timer = self.params.get_bool("StandstillTimer")
@@ -182,6 +184,12 @@ class UIStateSP:
     if not self._sp_initialized:
       self._sp_initialized = True
       self.reset_onroad_sleep_timer()
+
+  @property
+  def experimental_mode_available(self) -> bool:
+    return self.has_longitudinal_control or (
+      self.CP is not None and self.CP.brand == "tesla" and self.CP.alphaLongitudinalAvailable
+    )
 
   def _enforce_constraints(self) -> None:
     has_long = self.has_longitudinal_control
@@ -216,9 +224,11 @@ class UIStateSP:
       self.params.remove("LateralJerkTorqueController")
       self.params.remove("AlphaLongitudinalEnabled")
 
-    # No longitudinal control: no experimental mode or DEC
-    if not has_long:
+    # Tesla may run Experimental Mode for reference while stock longitudinal remains in control.
+    if not self.experimental_mode_available:
       self.params.remove("ExperimentalMode")
+
+    if not has_long:
       self.params.remove("DynamicExperimentalControl")
 
     # ICBM: clear if not available or if full longitudinal control is active

@@ -89,6 +89,15 @@ class DeviceLayoutSP(DeviceLayout):
       right_callback=self._handle_traffic_light,
     )
 
+    self._debug_window_btn = triple_button_item_sp(
+      left_text=lambda: "Debug window",
+      mid_text=lambda: "",
+      right_text=lambda: "",
+      left_callback=self._handle_debug_window,
+    )
+    self._debug_window_btn.action_item.mid_button.set_visible(False)
+    self._debug_window_btn.action_item.right_button.set_visible(False)
+
     def _clear_carparams(_value=None):
       ui_state.params.remove("CarParamsCache")
       ui_state.params.remove("CarParamsSPCache")
@@ -329,6 +338,11 @@ class DeviceLayoutSP(DeviceLayout):
     ui_state.params.put_bool("ShowTrafficLight", enabled)
 
   @staticmethod
+  def _handle_debug_window():
+    enabled = not ui_state.params.get_bool("Tesla209DebugWindow")
+    ui_state.params.put_bool("Tesla209DebugWindow", enabled)
+
+  @staticmethod
   def _handle_alpha_longitudinal():
     if ui_state.engaged:
       gui_app.push_widget(alert_dialog(tr("Disengage to Change Alpha Longitudinal")))
@@ -399,15 +413,20 @@ class DeviceLayoutSP(DeviceLayout):
       ButtonStyle.PRIMARY if show_traffic_light else ButtonStyle.NORMAL
     )
 
+    debug_window = ui_state.params.get_bool("Tesla209DebugWindow")
+    self._debug_window_btn.action_item.left_button.set_button_style(
+      ButtonStyle.PRIMARY if debug_window else ButtonStyle.NORMAL
+    )
+
     jerk_limit = ui_state.params.get_bool("TeslaFsdJerkLimit")
     self._jerk_limit_row.action_item.left_button.set_button_style(
       ButtonStyle.PRIMARY if jerk_limit else ButtonStyle.NORMAL
     )
 
     # Row 1 Always Offroad / bridge lat / bridge long; row 2 Kill Nag / Indicator / Loggerd;
-    # row 3 Overspeed Android / Alpha Longitudinal / Traffic Light; then Jerk Limit / Accel / Speed.
+    # row 3 Overspeed Android / Alpha Longitudinal / Traffic Light; row 4 Debug window; then Jerk Limit / Accel / Speed.
     placed = (self._always_offroad_btn, self._kill_nag_btn, self._overspeed_sim_btn,
-              self._jerk_limit_row, self._accel_row, self._speed_row)
+              self._debug_window_btn, self._jerk_limit_row, self._accel_row, self._speed_row)
     for item in placed:
       if self._scroller._items.__contains__(item):
         self._scroller._items.remove(item)

@@ -228,6 +228,7 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"EnableLoggerd", {PERSISTENT | BACKUP, BOOL, "0"}},
     {"AmapOverspeedUseAndroid", {PERSISTENT | BACKUP, BOOL, "0"}},
     {"ShowTrafficLight", {PERSISTENT | BACKUP, BOOL, "0"}},
+    {"Tesla209DebugWindow", {PERSISTENT | BACKUP, BOOL, "0"}},
     {"CancelFsdAutoTurnSignal", {PERSISTENT | BACKUP, BOOL, "0"}},
     {"FsdTurnSignalMode", {PERSISTENT | BACKUP, INT}},
     {"TeslaCoopSteering", {PERSISTENT | BACKUP, BOOL, "0"}},

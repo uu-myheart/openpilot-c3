@@ -449,6 +449,10 @@ struct CarStateSP @0xb86e6369214c01c8 {
   trafficLightColor @1 :UInt8;
   stopLineDistance @2 :Float32;
   trafficLightValid @3 :Bool;
+  tesla209Accel @4 :Float32;
+  tesla209Speed @5 :Float32;
+  comma2B9Accel @6 :Float32;
+  comma2B9Speed @7 :Float32;
 }
 
 struct LiveMapDataSP @0xf416ec09499d9d19 {

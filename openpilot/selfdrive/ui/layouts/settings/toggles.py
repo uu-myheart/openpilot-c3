@@ -172,15 +172,13 @@ class TogglesLayout(Widget):
     )
 
     if ui_state.CP is not None:
-      if ui_state.has_longitudinal_control:
+      if ui_state.experimental_mode_available:
         self._toggles["ExperimentalMode"].action_item.set_enabled(True)
         self._toggles["ExperimentalMode"].set_description(e2e_description)
-        self._long_personality_setting.action_item.set_enabled(True)
       else:
         # no long for now
         self._toggles["ExperimentalMode"].action_item.set_enabled(False)
         self._toggles["ExperimentalMode"].action_item.set_state(False)
-        self._long_personality_setting.action_item.set_enabled(False)
         self._params.remove("ExperimentalMode")
 
         unavailable = tr("Experimental mode is currently unavailable on this car since the car's stock ACC is used for longitudinal control.")
@@ -194,6 +192,8 @@ class TogglesLayout(Widget):
             long_desc = tr("Enable the sunnypilot longitudinal control (alpha) toggle to allow Experimental mode.")
 
         self._toggles["ExperimentalMode"].set_description("<b>" + long_desc + "</b><br><br>" + e2e_description)
+
+      self._long_personality_setting.action_item.set_enabled(ui_state.has_longitudinal_control)
     else:
       self._toggles["ExperimentalMode"].set_description(e2e_description)
 

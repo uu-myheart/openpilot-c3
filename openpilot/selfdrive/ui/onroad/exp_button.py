@@ -66,5 +66,5 @@ class ExpButton(Widget):
     if not self._params.get_bool("ExperimentalModeConfirmed"):
       return False
 
-    # Mirror exp mode toggle using persistent car params
-    return ui_state.has_longitudinal_control
+    # Tesla can calculate Experimental Mode longitudinal output for reference while stock longitudinal remains active.
+    return ui_state.experimental_mode_available
