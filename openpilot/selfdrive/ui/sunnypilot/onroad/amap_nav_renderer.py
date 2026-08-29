@@ -16,12 +16,22 @@ LIMIT_DIAMETER = 152
 LIMIT_RADIUS = LIMIT_DIAMETER / 2
 LIMIT_NAV_GAP = 48
 LIMIT_BLUE = rl.Color(0, 140, 255, 255)
+SPEED_CAMERA_TYPES = {
+  0: "SPEED",
+  8: "INTERVAL START",
+  9: "INTERVAL END",
+  10: "FLOW SPEED",
+}
+SPEED_LIMIT_MIN_KPH = 1
+SPEED_LIMIT_MAX_KPH = 300
+CAMERA_DISTANCE_FONT = 60
+CAMERA_TYPE_FONT = 40
 DIST_FONT = 103
 WAIT_FONT = 58
 ICON_GAP = 52
 ICON_W = 192
 ICON_H = 158
-LANE_ROW_Y = 196
+LANE_ROW_Y = 276
 LANE_SLOT = 164
 LANE_INSET = 8
 LANE_H = 150
@@ -47,11 +57,10 @@ class AmapNavRenderer(Widget):
     self._next_turn_type = 0
     self._next_turn_distance_m = 0
     self._overspeed_android = False
-    self._has_speed_limit = False
-    self._speed_limit_kph = 0
     self._use_android_overspeed = False
     self._lanes: list[tuple[int, int]] = []
     self._cameras: list[object] = []
+    self._nearest_speed_camera: tuple[int, int, int] | None = None
     self._speed_kph = 0.0
     self._route_revision = -1
     self._route_points: list[tuple[float, float]] = []
@@ -82,8 +91,6 @@ class AmapNavRenderer(Widget):
     self._next_turn_type = int(amap.nextTurnType)
     self._next_turn_distance_m = int(amap.nextTurnDistanceMeters)
     self._overspeed_android = bool(amap.isOverspeed)
-    self._has_speed_limit = bool(amap.hasSpeedLimit)
-    self._speed_limit_kph = int(amap.speedLimitKph)
     self._has_vehicle_location = bool(amap.hasVehicleLocation)
     self._vehicle_latitude = float(amap.vehicleLatitude)
     self._vehicle_longitude = float(amap.vehicleLongitude)
@@ -104,6 +111,7 @@ class AmapNavRenderer(Widget):
       self._lanes.append((allowed, recommended))
 
     self._cameras = list(amap.cameras)
+    self._nearest_speed_camera = self._select_nearest_speed_camera(self._cameras)
 
     car_state = sm["carState"]
     v_ego = car_state.vEgoCluster if car_state.vEgoCluster != 0.0 else car_state.vEgo
@@ -183,15 +191,49 @@ class AmapNavRenderer(Widget):
     position = rl.Vector2(center.x - measured.x / 2, center.y - measured.y / 2)
     rl.draw_text_ex(font, text, position, size, 0, color)
 
+  @staticmethod
+  def _select_nearest_speed_camera(cameras: list[object]) -> tuple[int, int, int] | None:
+    nearest = None
+    for camera in cameras:
+      camera_type = int(camera.cameraType)
+      if camera_type not in SPEED_CAMERA_TYPES:
+        continue
+      if not camera.hasDistance or int(camera.distanceMeters) < 0:
+        continue
+      if nearest is None or int(camera.distanceMeters) < int(nearest.distanceMeters):
+        nearest = camera
+
+    if nearest is None or not nearest.hasLimitSpeed:
+      return None
+    limit_kph = int(nearest.limitSpeedKph)
+    if not SPEED_LIMIT_MIN_KPH <= limit_kph <= SPEED_LIMIT_MAX_KPH:
+      return None
+    return int(nearest.cameraType), int(nearest.distanceMeters), limit_kph
+
   def _draw_speed_limit(self, left: int, top: int) -> None:
-    if not self._has_speed_limit or self._speed_limit_kph <= 0:
+    if self._nearest_speed_camera is None:
       return
+    camera_type, distance_meters, limit_kph = self._nearest_speed_camera
     center = rl.Vector2(left + LIMIT_RADIUS, top + LIMIT_RADIUS)
     rl.draw_circle_v(center, LIMIT_RADIUS, rl.WHITE)
     rl.draw_ring(center, LIMIT_RADIUS * 0.72, LIMIT_RADIUS, 0, 360, 48, LIMIT_BLUE)
-    value = str(self._speed_limit_kph)
+    value = str(limit_kph)
     font_size = 62 if len(value) >= 3 else 74
     self._draw_text_centered(self._font_black, value, font_size, center, rl.BLACK)
+    self._draw_text_centered(
+      self._font_black,
+      self._format_distance(distance_meters),
+      CAMERA_DISTANCE_FONT,
+      rl.Vector2(center.x, top + LIMIT_DIAMETER + 28),
+      rl.WHITE,
+    )
+    self._draw_text_centered(
+      self._font_black,
+      SPEED_CAMERA_TYPES[camera_type],
+      CAMERA_TYPE_FONT,
+      rl.Vector2(center.x, top + LIMIT_DIAMETER + 82),
+      rl.WHITE,
+    )
 
   def _draw_route_overview(self, rect: rl.Rectangle) -> None:
     if len(self._route_points) < 2 or rect.width <= ROUTE_PADDING * 2 or rect.height <= ROUTE_PADDING * 2:
@@ -267,7 +309,7 @@ class AmapNavRenderer(Widget):
       cam_type = int(camera.cameraType)
       if cam_type not in (0, 10):
         continue
-      if not camera.hasDistance or camera.distanceMeters < 0 or camera.distanceMeters > 300:
+      if not camera.hasDistance or camera.distanceMeters < 0 or camera.distanceMeters > 500:
         continue
       if not camera.hasLimitSpeed or camera.limitSpeedKph < 1 or camera.limitSpeedKph > 300:
         continue
@@ -292,10 +334,10 @@ class AmapNavRenderer(Widget):
       return
 
     accent = rl.WHITE
-    self._draw_speed_limit(content_left, content_top)
+    speed_limit_left = content_left
 
     if self._has_next_turn:
-      navigation_left = content_left + LIMIT_DIAMETER + LIMIT_NAV_GAP
+      navigation_left = content_left
       distance = self._format_distance(self._next_turn_distance_m)
       distance_width = measure_text_cached(self._font_black, distance, DIST_FONT).x
       rl.draw_text_ex(
@@ -308,6 +350,12 @@ class AmapNavRenderer(Widget):
       )
       icon_rect = rl.Rectangle(navigation_left + distance_width + ICON_GAP, content_top, ICON_W, ICON_H)
       self._lane_icons.draw_turn_type(icon_rect, self._next_turn_type, accent)
+      speed_limit_left = min(
+        int(content_left + content_width - LIMIT_DIAMETER),
+        int(icon_rect.x + icon_rect.width + LIMIT_NAV_GAP),
+      )
+
+    self._draw_speed_limit(speed_limit_left, content_top)
 
     lane_count = len(self._lanes)
     lane_top = content_top + LANE_ROW_Y

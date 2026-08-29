@@ -226,8 +226,8 @@ class AmapNavigationBridge:
       lanes[index].rawLaneType = bounded_int(lane.get("rawLaneType"), -1, -32768, 32767)
 
     source_cameras = source.get("cameras") if isinstance(source.get("cameras"), list) else []
-    cameras = nav.init("cameras", min(len(source_cameras), 4))
-    for index, source_camera in enumerate(source_cameras[:4]):
+    cameras = nav.init("cameras", len(source_cameras))
+    for index, source_camera in enumerate(source_cameras):
       camera = source_camera if isinstance(source_camera, dict) else {}
       distance = camera.get("distanceMeters")
       limit_speed = camera.get("limitSpeedKph")
