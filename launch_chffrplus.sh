@@ -230,14 +230,14 @@ function launch {
   export PYTHONPATH="$PWD"
 
   # AGNOS 13 provides the display-compatible raylib build in the system venv.
-  RAYLIB_COMPAT_SITE="/data/sunnypilot-agnos13-site"
-  mkdir -p "$RAYLIB_COMPAT_SITE"
-  ln -sfn /usr/local/venv/lib/python3.12/site-packages/pyray "$RAYLIB_COMPAT_SITE/pyray"
-  ln -sfn /usr/local/venv/lib/python3.12/site-packages/raylib "$RAYLIB_COMPAT_SITE/raylib"
-  export XDG_RUNTIME_DIR=/var/tmp/weston
-  export WAYLAND_DISPLAY=wayland-0
-  export FPS=20
-  export PYTHONPATH="$RAYLIB_COMPAT_SITE:$PWD"
+  #RAYLIB_COMPAT_SITE="/data/sunnypilot-agnos13-site"
+  #mkdir -p "$RAYLIB_COMPAT_SITE"
+  #ln -sfn /usr/local/venv/lib/python3.12/site-packages/pyray "$RAYLIB_COMPAT_SITE/pyray"
+  #ln -sfn /usr/local/venv/lib/python3.12/site-packages/raylib "$RAYLIB_COMPAT_SITE/raylib"
+  #export XDG_RUNTIME_DIR=/var/tmp/weston
+  #export WAYLAND_DISPLAY=wayland-0
+  #export FPS=20
+  #export PYTHONPATH="$RAYLIB_COMPAT_SITE:$PWD"
 
   # The current sunnypilot dependency set is installed in the repository venv.
   if [ -x "$DIR/.venv/bin/python3" ]; then
