@@ -453,6 +453,7 @@ struct CarStateSP @0xb86e6369214c01c8 {
   tesla209Speed @5 :Float32;
   comma2B9Accel @6 :Float32;
   comma2B9Speed @7 :Float32;
+  kickAssActive @8 :Bool;
 }
 
 struct LiveMapDataSP @0xf416ec09499d9d19 {

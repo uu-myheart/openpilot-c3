@@ -45,7 +45,6 @@ class DebugWindowRenderer(Widget):
 
   def _draw_panel(self, panel: rl.Rectangle, title: str, values: tuple[float, float]) -> None:
     rl.draw_rectangle_rounded(panel, 0.08, 10, rl.Color(0, 0, 0, 130))
-    rl.draw_rectangle_rounded_lines_ex(panel, 0.08, 10, 2, rl.WHITE)
     rl.draw_text_ex(self._font_semi_bold, title,
                     rl.Vector2(panel.x + PANEL_PADDING, panel.y + 20), TITLE_SIZE, 0, rl.WHITE)
 
@@ -74,6 +73,6 @@ class DebugWindowRenderer(Widget):
     tesla_x = comma_x - PANEL_GAP - PANEL_WIDTH
 
     self._draw_panel(rl.Rectangle(tesla_x, panel_y, PANEL_WIDTH, PANEL_HEIGHT),
-                     "Debug window · 0x209", self._tesla_209_values)
+                     "0x209", self._tesla_209_values)
     self._draw_panel(rl.Rectangle(comma_x, panel_y, PANEL_WIDTH, PANEL_HEIGHT),
-                     "Debug window · Comma 0x2B9", self._comma_2b9_values)
+                     "comma 0x2B9", self._comma_2b9_values)

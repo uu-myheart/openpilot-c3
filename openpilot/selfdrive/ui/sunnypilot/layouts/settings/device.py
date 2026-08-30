@@ -91,11 +91,11 @@ class DeviceLayoutSP(DeviceLayout):
 
     self._debug_window_btn = triple_button_item_sp(
       left_text=lambda: "Debug window",
-      mid_text=lambda: "",
-      right_text=lambda: "",
       left_callback=self._handle_debug_window,
+      mid_text=lambda: "Kick ass",
+      mid_callback=self._handle_kick_ass,
+      right_text=lambda: "",
     )
-    self._debug_window_btn.action_item.mid_button.set_visible(False)
     self._debug_window_btn.action_item.right_button.set_visible(False)
 
     def _clear_carparams(_value=None):
@@ -343,6 +343,11 @@ class DeviceLayoutSP(DeviceLayout):
     ui_state.params.put_bool("Tesla209DebugWindow", enabled)
 
   @staticmethod
+  def _handle_kick_ass():
+    enabled = not ui_state.params.get_bool("TeslaKickAss")
+    ui_state.params.put_bool("TeslaKickAss", enabled)
+
+  @staticmethod
   def _handle_alpha_longitudinal():
     if ui_state.engaged:
       gui_app.push_widget(alert_dialog(tr("Disengage to Change Alpha Longitudinal")))
@@ -418,13 +423,18 @@ class DeviceLayoutSP(DeviceLayout):
       ButtonStyle.PRIMARY if debug_window else ButtonStyle.NORMAL
     )
 
+    kick_ass = ui_state.params.get_bool("TeslaKickAss")
+    self._debug_window_btn.action_item.mid_button.set_button_style(
+      ButtonStyle.PRIMARY if kick_ass else ButtonStyle.NORMAL
+    )
+
     jerk_limit = ui_state.params.get_bool("TeslaFsdJerkLimit")
     self._jerk_limit_row.action_item.left_button.set_button_style(
       ButtonStyle.PRIMARY if jerk_limit else ButtonStyle.NORMAL
     )
 
     # Row 1 Always Offroad / bridge lat / bridge long; row 2 Kill Nag / Indicator / Loggerd;
-    # row 3 Overspeed Android / Alpha Longitudinal / Traffic Light; row 4 Debug window; then Jerk Limit / Accel / Speed.
+    # row 3 Overspeed Android / Alpha Longitudinal / Traffic Light; then Debug window / Kick ass / Jerk Limit / Accel / Speed.
     placed = (self._always_offroad_btn, self._kill_nag_btn, self._overspeed_sim_btn,
               self._debug_window_btn, self._jerk_limit_row, self._accel_row, self._speed_row)
     for item in placed:
