@@ -27,6 +27,8 @@ FSD_TURN_SIGNAL_MODE_TURN = 2
 AMAP_SIGNAL_TURN_TYPES = frozenset({2, 3, 4, 5, 6, 7, 8, 19, 65, 66})
 AMAP_TURN_SIGNAL_DISTANCE_METERS = 100
 AMAP_NAVIGATION_MAX_AGE_MS = 1500
+AMAP_STRAIGHT_TURN_TYPES = frozenset({9, 20})
+KICK_ASS_NAVIGATION_DISTANCE_METERS = 1000
 
 
 def amap_turn_signal_allowed(amap, message_valid: bool) -> bool:
@@ -47,6 +49,15 @@ def should_cancel_fsd_turn_signal(mode: int, amap, message_valid: bool) -> bool:
   if mode == FSD_TURN_SIGNAL_MODE_ON:
     return True
   return not amap_turn_signal_allowed(amap, message_valid)
+
+
+def kick_ass_navigation_blocked(amap, message_valid: bool) -> bool:
+  navigation_active = (message_valid and amap.connected and
+                       amap.lastMessageAgeMs <= AMAP_NAVIGATION_MAX_AGE_MS and
+                       str(amap.navigationMode).upper() == "REALTIME")
+  return bool(navigation_active and amap.hasNextTurn and
+              amap.nextTurnType not in AMAP_STRAIGHT_TURN_TYPES and
+              0 <= amap.nextTurnDistanceMeters <= KICK_ASS_NAVIGATION_DISTANCE_METERS)
 
 
 class ControlsExt(ModelStateBase):
@@ -139,6 +150,9 @@ class ControlsExt(ModelStateBase):
 
     CC_SP.cancelFsdAutoTurnSignal = should_cancel_fsd_turn_signal(
       self.fsd_turn_signal_mode, sm['amapNavigationState'], sm.valid['amapNavigationState']
+    )
+    CC_SP.kickAssNavigationBlocked = kick_ass_navigation_blocked(
+      sm['amapNavigationState'], sm.valid['amapNavigationState']
     )
 
     self.get_lead_data(CC_SP.leadOne, sm['radarState'].leadOne)

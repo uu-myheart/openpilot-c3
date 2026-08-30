@@ -382,6 +382,7 @@ struct CarControlSP @0xa5cd762cd951a455 {
   leadTwo @3 :LeadData;
   intelligentCruiseButtonManagement @4 :IntelligentCruiseButtonManagement;
   cancelFsdAutoTurnSignal @5 :Bool;
+  kickAssNavigationBlocked @6 :Bool;
 
   struct Param {
     key @0 :Text;

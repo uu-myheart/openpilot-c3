@@ -98,6 +98,10 @@ class DeviceLayoutSP(DeviceLayout):
     )
     self._debug_window_btn.action_item.right_button.set_visible(False)
 
+    self._controls_separator_1 = (Spacer(10), LineSeparator(), Spacer(10))
+    self._controls_separator_2 = (Spacer(10), LineSeparator(), Spacer(10))
+    self._controls_separator_3 = (Spacer(10), LineSeparator(), Spacer(10))
+
     def _clear_carparams(_value=None):
       ui_state.params.remove("CarParamsCache")
       ui_state.params.remove("CarParamsSPCache")
@@ -433,10 +437,10 @@ class DeviceLayoutSP(DeviceLayout):
       ButtonStyle.PRIMARY if jerk_limit else ButtonStyle.NORMAL
     )
 
-    # Row 1 Always Offroad / bridge lat / bridge long; row 2 Kill Nag / Indicator / Loggerd;
-    # row 3 Overspeed Android / Alpha Longitudinal / Traffic Light; then Debug window / Kick ass / Jerk Limit / Accel / Speed.
-    placed = (self._always_offroad_btn, self._kill_nag_btn, self._overspeed_sim_btn,
-              self._debug_window_btn, self._jerk_limit_row, self._accel_row, self._speed_row)
+    # Group rows 1-2, rows 3-4, and rows 5-7 with the same separators used by the rest of this page.
+    placed = (self._always_offroad_btn, self._kill_nag_btn, *self._controls_separator_1,
+              self._overspeed_sim_btn, self._debug_window_btn, *self._controls_separator_2,
+              self._jerk_limit_row, self._accel_row, self._speed_row, *self._controls_separator_3)
     for item in placed:
       if self._scroller._items.__contains__(item):
         self._scroller._items.remove(item)
