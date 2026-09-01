@@ -22,6 +22,12 @@ SPEED_CAMERA_TYPES = {
   9: "INTERVAL END",
   10: "FLOW SPEED",
 }
+SPEED_CAMERA_TYPE_PRIORITY = {
+  8: 2,   # INTERVAL START
+  9: 2,   # INTERVAL END
+  10: 1,  # FLOW SPEED
+  0: 0,   # SPEED
+}
 SPEED_LIMIT_MIN_KPH = 1
 SPEED_LIMIT_MAX_KPH = 300
 CAMERA_DISTANCE_FONT = 60
@@ -192,6 +198,14 @@ class AmapNavRenderer(Widget):
     rl.draw_text_ex(font, text, position, size, 0, color)
 
   @staticmethod
+  def _is_better_speed_camera(camera: object, nearest: object) -> bool:
+    distance = int(camera.distanceMeters)
+    nearest_distance = int(nearest.distanceMeters)
+    if distance != nearest_distance:
+      return distance < nearest_distance
+    return SPEED_CAMERA_TYPE_PRIORITY.get(int(camera.cameraType), -1) > SPEED_CAMERA_TYPE_PRIORITY.get(int(nearest.cameraType), -1)
+
+  @staticmethod
   def _select_nearest_speed_camera(cameras: list[object]) -> tuple[int, int, int] | None:
     nearest = None
     for camera in cameras:
@@ -200,7 +214,7 @@ class AmapNavRenderer(Widget):
         continue
       if not camera.hasDistance or int(camera.distanceMeters) < 0:
         continue
-      if nearest is None or int(camera.distanceMeters) < int(nearest.distanceMeters):
+      if nearest is None or AmapNavRenderer._is_better_speed_camera(camera, nearest):
         nearest = camera
 
     if nearest is None or not nearest.hasLimitSpeed:

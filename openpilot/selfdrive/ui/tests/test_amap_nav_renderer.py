@@ -69,3 +69,35 @@ def test_comma_overspeed_uses_500_meter_camera_range() -> None:
   assert renderer._overspeed()
   renderer._cameras = [camera(0, 501, 80)]
   assert not renderer._overspeed()
+
+
+def test_same_distance_prefers_interval_start_over_speed() -> None:
+  cameras = [
+    camera(0, 500, 70),
+    camera(8, 500, 70),
+  ]
+  assert AmapNavRenderer._select_nearest_speed_camera(cameras) == (8, 500, 70)
+
+
+def test_same_distance_keeps_interval_when_speed_comes_second() -> None:
+  cameras = [
+    camera(8, 500, 70),
+    camera(0, 500, 70),
+  ]
+  assert AmapNavRenderer._select_nearest_speed_camera(cameras) == (8, 500, 70)
+
+
+def test_same_distance_prefers_interval_end_over_speed() -> None:
+  cameras = [
+    camera(0, 500, 70),
+    camera(9, 500, 70),
+  ]
+  assert AmapNavRenderer._select_nearest_speed_camera(cameras) == (9, 500, 70)
+
+
+def test_nearer_speed_still_wins_over_farther_interval() -> None:
+  cameras = [
+    camera(0, 200, 80),
+    camera(8, 500, 70),
+  ]
+  assert AmapNavRenderer._select_nearest_speed_camera(cameras) == (0, 200, 80)
