@@ -94,12 +94,12 @@ class DeviceLayoutSP(DeviceLayout):
       left_callback=self._handle_debug_window,
       mid_text=lambda: "Kick ass",
       mid_callback=self._handle_kick_ass,
-      right_text=lambda: "",
+      right_text=lambda: "Catch up",
+      right_callback=self._handle_catch_up,
     )
-    self._debug_window_btn.action_item.right_button.set_visible(False)
 
     self._controls_separator_1 = (Spacer(10), LineSeparator(), Spacer(10))
-    self._controls_separator_2 = (Spacer(10), LineSeparator(), Spacer(10))
+    self._controls_separator_2 = (Spacer(90), LineSeparator(), Spacer(90))
     self._controls_separator_3 = (Spacer(10), LineSeparator(), Spacer(10))
 
     def _clear_carparams(_value=None):
@@ -352,6 +352,11 @@ class DeviceLayoutSP(DeviceLayout):
     ui_state.params.put_bool("TeslaKickAss", enabled)
 
   @staticmethod
+  def _handle_catch_up():
+    enabled = not ui_state.params.get_bool("TeslaCatchUp")
+    ui_state.params.put_bool("TeslaCatchUp", enabled)
+
+  @staticmethod
   def _handle_alpha_longitudinal():
     if ui_state.engaged:
       gui_app.push_widget(alert_dialog(tr("Disengage to Change Alpha Longitudinal")))
@@ -430,6 +435,11 @@ class DeviceLayoutSP(DeviceLayout):
     kick_ass = ui_state.params.get_bool("TeslaKickAss")
     self._debug_window_btn.action_item.mid_button.set_button_style(
       ButtonStyle.PRIMARY if kick_ass else ButtonStyle.NORMAL
+    )
+
+    catch_up = ui_state.params.get_bool("TeslaCatchUp")
+    self._debug_window_btn.action_item.right_button.set_button_style(
+      ButtonStyle.PRIMARY if catch_up else ButtonStyle.NORMAL
     )
 
     jerk_limit = ui_state.params.get_bool("TeslaFsdJerkLimit")
