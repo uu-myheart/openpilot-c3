@@ -7,37 +7,52 @@ from openpilot.system.ui.lib.text_measure import measure_text_cached
 from openpilot.system.ui.widgets import Widget
 
 
-TEXT = "Catch Up"
+NO_ACCEL_LIMIT_TEXT = "No Accel Limit"
+KEEP_CLOSE_TEXT = "Keep Close"
 TEXT_SIZE = 56
 PAD_X = 28
 PAD_Y = 18
+PANEL_GAP = 16
 RIGHT_MARGIN = 36
 BOTTOM_MARGIN = 24
 BG_COLOR = rl.Color(0, 0, 0, 130)
-TEXT_COLOR = rl.WHITE
+NO_ACCEL_LIMIT_COLOR = rl.WHITE
+KEEP_CLOSE_COLOR = rl.Color(0xF5, 0x9E, 0x0B, 0xFF)
 
 
 class CatchUpBadgeRenderer(Widget):
   def __init__(self):
     super().__init__()
     self._font = gui_app.font(FontWeight.SEMI_BOLD)
-    self._active = False
+    self._catch_up_active = False
+    self._keep_close_active = False
+    text_w = measure_text_cached(self._font, NO_ACCEL_LIMIT_TEXT, TEXT_SIZE).x
+    text_h = measure_text_cached(self._font, NO_ACCEL_LIMIT_TEXT, TEXT_SIZE).y
+    self._panel_w = text_w + PAD_X * 2
+    self._panel_h = text_h + PAD_Y * 2
 
   def _update_state(self) -> None:
-    self._active = bool(ui_state.sm["carStateSP"].catchUpActive)
+    car_state_sp = ui_state.sm["carStateSP"]
+    self._catch_up_active = bool(car_state_sp.catchUpActive)
+    self._keep_close_active = bool(car_state_sp.keepCloseActive)
+
+  def _draw_badge(self, panel_x: float, panel_y: float, text: str, color: rl.Color) -> None:
+    panel = rl.Rectangle(panel_x, panel_y, self._panel_w, self._panel_h)
+    rl.draw_rectangle_rounded(panel, 0.08, 10, BG_COLOR)
+    text_w = measure_text_cached(self._font, text, TEXT_SIZE).x
+    text_x = panel_x + (self._panel_w - text_w) / 2
+    rl.draw_text_ex(self._font, text, rl.Vector2(text_x, panel_y + PAD_Y),
+                    TEXT_SIZE, 0, color)
 
   def _render(self, rect: rl.Rectangle) -> None:
-    if not self._active:
+    if not self._catch_up_active and not self._keep_close_active:
       return
 
-    text_w = measure_text_cached(self._font, TEXT, TEXT_SIZE).x
-    text_h = measure_text_cached(self._font, TEXT, TEXT_SIZE).y
-    panel_w = text_w + PAD_X * 2
-    panel_h = text_h + PAD_Y * 2
-    panel_x = rect.x + rect.width - RIGHT_MARGIN - panel_w
-    panel_y = rect.y + rect.height - BOTTOM_MARGIN - panel_h - get_bottom_dev_ui_offset()
-    panel = rl.Rectangle(panel_x, panel_y, panel_w, panel_h)
-
-    rl.draw_rectangle_rounded(panel, 0.08, 10, BG_COLOR)
-    rl.draw_text_ex(self._font, TEXT, rl.Vector2(panel_x + PAD_X, panel_y + PAD_Y),
-                    TEXT_SIZE, 0, TEXT_COLOR)
+    panel_y = rect.y + rect.height - BOTTOM_MARGIN - self._panel_h - get_bottom_dev_ui_offset()
+    right_x = rect.x + rect.width - RIGHT_MARGIN - self._panel_w
+    if self._catch_up_active:
+      self._draw_badge(right_x, panel_y, NO_ACCEL_LIMIT_TEXT, NO_ACCEL_LIMIT_COLOR)
+      if self._keep_close_active:
+        self._draw_badge(right_x - PANEL_GAP - self._panel_w, panel_y, KEEP_CLOSE_TEXT, KEEP_CLOSE_COLOR)
+    elif self._keep_close_active:
+      self._draw_badge(right_x, panel_y, KEEP_CLOSE_TEXT, KEEP_CLOSE_COLOR)
