@@ -89,26 +89,26 @@ class DeviceLayoutSP(DeviceLayout):
       right_callback=self._handle_traffic_light,
     )
 
+    # 单独一行，只显示左键 Debug window，中、右空着
     self._debug_window_btn = triple_button_item_sp(
       left_text=lambda: "Debug window",
       left_callback=self._handle_debug_window,
-      mid_text=lambda: "Kick ass",
-      mid_callback=self._handle_kick_ass,
-      right_text=lambda: "Catch up",
-      right_callback=self._handle_catch_up,
-    )
-
-    # 单独一行，只显示左键，宽度与上面 Catch up 那个三分之一格相同
-    self._keep_close_btn = triple_button_item_sp(
-      left_text=lambda: "Keep Close",
-      left_callback=self._handle_keep_close,
       mid_text=lambda: "",
       mid_callback=None,
       right_text=lambda: "",
       right_callback=None,
     )
-    self._keep_close_btn.action_item.mid_button.set_visible(False)
-    self._keep_close_btn.action_item.right_button.set_visible(False)
+    self._debug_window_btn.action_item.mid_button.set_visible(False)
+    self._debug_window_btn.action_item.right_button.set_visible(False)
+
+    self._keep_close_btn = triple_button_item_sp(
+      left_text=lambda: "Kick Ass",
+      left_callback=self._handle_kick_ass,
+      mid_text=lambda: "Catch Up",
+      mid_callback=self._handle_catch_up,
+      right_text=lambda: "Keep Close",
+      right_callback=self._handle_keep_close,
+    )
 
     self._controls_separator_1 = (Spacer(10), LineSeparator(), Spacer(10))
     self._controls_separator_2 = (Spacer(90), LineSeparator(), Spacer(90))
@@ -450,17 +450,17 @@ class DeviceLayoutSP(DeviceLayout):
     )
 
     kick_ass = ui_state.params.get_bool("TeslaKickAss")
-    self._debug_window_btn.action_item.mid_button.set_button_style(
+    self._keep_close_btn.action_item.left_button.set_button_style(
       ButtonStyle.PRIMARY if kick_ass else ButtonStyle.NORMAL
     )
 
     catch_up = ui_state.params.get_bool("TeslaCatchUp")
-    self._debug_window_btn.action_item.right_button.set_button_style(
+    self._keep_close_btn.action_item.mid_button.set_button_style(
       ButtonStyle.PRIMARY if catch_up else ButtonStyle.NORMAL
     )
 
     keep_close = ui_state.params.get_bool("TeslaKeepClose")
-    self._keep_close_btn.action_item.left_button.set_button_style(
+    self._keep_close_btn.action_item.right_button.set_button_style(
       ButtonStyle.PRIMARY if keep_close else ButtonStyle.NORMAL
     )
 
