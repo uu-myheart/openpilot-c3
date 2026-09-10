@@ -98,6 +98,17 @@ class DeviceLayoutSP(DeviceLayout):
       right_callback=self._handle_catch_up,
     )
 
+    self._keep_close_btn = triple_button_item_sp(
+      left_text=lambda: "Keep Close",
+      left_callback=self._handle_keep_close,
+      mid_text=lambda: "",
+      mid_callback=None,
+      right_text=lambda: "",
+      right_callback=None,
+    )
+    self._keep_close_btn.action_item.mid_button.set_visible(False)
+    self._keep_close_btn.action_item.right_button.set_visible(False)
+
     self._controls_separator_1 = (Spacer(10), LineSeparator(), Spacer(10))
     self._controls_separator_2 = (Spacer(90), LineSeparator(), Spacer(90))
     self._controls_separator_3 = (Spacer(10), LineSeparator(), Spacer(10))
@@ -357,6 +368,11 @@ class DeviceLayoutSP(DeviceLayout):
     ui_state.params.put_bool("TeslaCatchUp", enabled)
 
   @staticmethod
+  def _handle_keep_close():
+    enabled = not ui_state.params.get_bool("TeslaKeepClose")
+    ui_state.params.put_bool("TeslaKeepClose", enabled)
+
+  @staticmethod
   def _handle_alpha_longitudinal():
     if ui_state.engaged:
       gui_app.push_widget(alert_dialog(tr("Disengage to Change Alpha Longitudinal")))
@@ -442,6 +458,11 @@ class DeviceLayoutSP(DeviceLayout):
       ButtonStyle.PRIMARY if catch_up else ButtonStyle.NORMAL
     )
 
+    keep_close = ui_state.params.get_bool("TeslaKeepClose")
+    self._keep_close_btn.action_item.left_button.set_button_style(
+      ButtonStyle.PRIMARY if keep_close else ButtonStyle.NORMAL
+    )
+
     jerk_limit = ui_state.params.get_bool("TeslaFsdJerkLimit")
     self._jerk_limit_row.action_item.left_button.set_button_style(
       ButtonStyle.PRIMARY if jerk_limit else ButtonStyle.NORMAL
@@ -449,7 +470,7 @@ class DeviceLayoutSP(DeviceLayout):
 
     # Group rows 1-2, rows 3-4, and rows 5-7 with the same separators used by the rest of this page.
     placed = (self._always_offroad_btn, self._kill_nag_btn, *self._controls_separator_1,
-              self._overspeed_sim_btn, self._debug_window_btn, *self._controls_separator_2,
+              self._overspeed_sim_btn, self._debug_window_btn, self._keep_close_btn, *self._controls_separator_2,
               self._jerk_limit_row, self._accel_row, self._speed_row, *self._controls_separator_3)
     for item in placed:
       if self._scroller._items.__contains__(item):
