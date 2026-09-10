@@ -7,6 +7,7 @@ from openpilot.system.ui.lib.text_measure import measure_text_cached
 from openpilot.system.ui.widgets import Widget
 
 
+# 两块等宽格子：Keep Close 在左（接管 209 时亮），No Accel Limit 在右（Catch Up 解开上限时亮）
 NO_ACCEL_LIMIT_TEXT = "No Accel Limit"
 KEEP_CLOSE_TEXT = "Keep Close"
 TEXT_SIZE = 56
@@ -26,6 +27,7 @@ class CatchUpBadgeRenderer(Widget):
     self._font = gui_app.font(FontWeight.SEMI_BOLD)
     self._catch_up_active = False
     self._keep_close_active = False
+    # 宽度按较长的 No Accel Limit 定死，Keep Close 用同一尺寸
     text_w = measure_text_cached(self._font, NO_ACCEL_LIMIT_TEXT, TEXT_SIZE).x
     text_h = measure_text_cached(self._font, NO_ACCEL_LIMIT_TEXT, TEXT_SIZE).y
     self._panel_w = text_w + PAD_X * 2

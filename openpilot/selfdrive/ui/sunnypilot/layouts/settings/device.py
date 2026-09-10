@@ -98,6 +98,7 @@ class DeviceLayoutSP(DeviceLayout):
       right_callback=self._handle_catch_up,
     )
 
+    # 单独一行，只显示左键，宽度与上面 Catch up 那个三分之一格相同
     self._keep_close_btn = triple_button_item_sp(
       left_text=lambda: "Keep Close",
       left_callback=self._handle_keep_close,
