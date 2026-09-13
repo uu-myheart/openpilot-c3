@@ -89,16 +89,15 @@ class DeviceLayoutSP(DeviceLayout):
       right_callback=self._handle_traffic_light,
     )
 
-    # 单独一行，只显示左键 Debug window，中、右空着
+    # Debug window + BUS 1 wiring; right slot unused
     self._debug_window_btn = triple_button_item_sp(
       left_text=lambda: "Debug window",
       left_callback=self._handle_debug_window,
-      mid_text=lambda: "",
-      mid_callback=None,
+      mid_text=lambda: "bus1:radar" if ui_state.params.get_bool("TeslaBus1Radar") else "bus1:vehicle",
+      mid_callback=self._handle_bus1_mode,
       right_text=lambda: "",
       right_callback=None,
     )
-    self._debug_window_btn.action_item.mid_button.set_visible(False)
     self._debug_window_btn.action_item.right_button.set_visible(False)
 
     self._keep_close_btn = triple_button_item_sp(
@@ -113,6 +112,8 @@ class DeviceLayoutSP(DeviceLayout):
     self._controls_separator_1 = (Spacer(10), LineSeparator(), Spacer(10))
     self._controls_separator_2 = (Spacer(90), LineSeparator(), Spacer(90))
     self._controls_separator_3 = (Spacer(10), LineSeparator(), Spacer(10))
+    # Two empty button-height rows for swipe between the top controls and Debug window.
+    self._bus1_swipe_space = (Spacer(150), Spacer(150))
 
     def _clear_carparams(_value=None):
       ui_state.params.remove("CarParamsCache")
@@ -359,6 +360,13 @@ class DeviceLayoutSP(DeviceLayout):
     ui_state.params.put_bool("Tesla209DebugWindow", enabled)
 
   @staticmethod
+  def _handle_bus1_mode():
+    if not ui_state.is_offroad():
+      return
+    enabled = not ui_state.params.get_bool("TeslaBus1Radar")
+    ui_state.params.put_bool("TeslaBus1Radar", enabled)
+
+  @staticmethod
   def _handle_kick_ass():
     enabled = not ui_state.params.get_bool("TeslaKickAss")
     ui_state.params.put_bool("TeslaKickAss", enabled)
@@ -449,6 +457,13 @@ class DeviceLayoutSP(DeviceLayout):
       ButtonStyle.PRIMARY if debug_window else ButtonStyle.NORMAL
     )
 
+    bus1_radar = ui_state.params.get_bool("TeslaBus1Radar")
+    self._debug_window_btn.action_item.mid_button.set_text("bus1:radar" if bus1_radar else "bus1:vehicle")
+    self._debug_window_btn.action_item.mid_button.set_button_style(
+      ButtonStyle.PRIMARY if bus1_radar else ButtonStyle.NORMAL
+    )
+    self._debug_window_btn.action_item.mid_button.set_enabled(ui_state.is_offroad())
+
     kick_ass = ui_state.params.get_bool("TeslaKickAss")
     self._keep_close_btn.action_item.left_button.set_button_style(
       ButtonStyle.PRIMARY if kick_ass else ButtonStyle.NORMAL
@@ -471,7 +486,8 @@ class DeviceLayoutSP(DeviceLayout):
 
     # Group rows 1-2, rows 3-4, and rows 5-7 with the same separators used by the rest of this page.
     placed = (self._always_offroad_btn, self._kill_nag_btn, *self._controls_separator_1,
-              self._overspeed_sim_btn, self._debug_window_btn, self._keep_close_btn, *self._controls_separator_2,
+              self._overspeed_sim_btn, *self._bus1_swipe_space, self._debug_window_btn, self._keep_close_btn,
+              *self._controls_separator_2,
               self._jerk_limit_row, self._accel_row, self._speed_row, *self._controls_separator_3)
     for item in placed:
       if self._scroller._items.__contains__(item):
