@@ -167,19 +167,34 @@ class Sidebar(Widget, SidebarSP):
     tint = Colors.BUTTON_PRESSED if settings_down else Colors.BUTTON_NORMAL
     rl.draw_texture_ex(self._settings_img, rl.Vector2(SETTINGS_BTN.x, SETTINGS_BTN.y), 0.0, 1.0, tint)
 
-    # Home/Flag button
+    # Home / FSD-Comma preset button
     flag_pressed = mouse_down and rl.check_collision_point_rec(mouse_pos, HOME_BTN)
-    button_img = self._flag_img if ui_state.started else self._home_img
-    button_pos = rl.Vector2(HOME_BTN.x, HOME_BTN.y)
-    icon_opacity = 1.0
-
-    if gui_app.sunnypilot_ui():
-      button_img, button_pos, icon_opacity = SidebarSP._get_home_icon(self, button_img)
-
-    tint = Colors.BUTTON_PRESSED if (ui_state.started and flag_pressed) else Colors.BUTTON_NORMAL
-    if icon_opacity < 1.0:
-      tint = rl.Color(tint[0], tint[1], tint[2], int(255 * icon_opacity))
-    rl.draw_texture_ex(button_img, button_pos, 0.0, 1.0, tint)
+    if ui_state.started:
+      try:
+        comma = ui_state.params.get_bool("TeslaDrivePreset")
+      except Exception:
+        try:
+          comma = open("/data/params/d/TeslaDrivePreset").read().strip() == "1"
+        except Exception:
+          comma = False
+      label = "Comma" if comma else "FSD"
+      font_size = 48
+      text_size = measure_text_cached(self._font_bold, label, font_size)
+      x = HOME_BTN.x + (HOME_BTN.width - text_size.x) / 2
+      y = HOME_BTN.y + (HOME_BTN.height - text_size.y) / 2
+      color = Colors.BUTTON_PRESSED if flag_pressed else Colors.BUTTON_NORMAL
+      rl.draw_rectangle_rounded_lines_ex(HOME_BTN, 0.2, 10, 3, color)
+      rl.draw_text_ex(self._font_bold, label, rl.Vector2(x, y), font_size, 0, color)
+    else:
+      button_img = self._home_img
+      button_pos = rl.Vector2(HOME_BTN.x, HOME_BTN.y)
+      icon_opacity = 1.0
+      if gui_app.sunnypilot_ui():
+        button_img, button_pos, icon_opacity = SidebarSP._get_home_icon(self, button_img)
+      tint = Colors.BUTTON_NORMAL
+      if icon_opacity < 1.0:
+        tint = rl.Color(tint[0], tint[1], tint[2], int(255 * icon_opacity))
+      rl.draw_texture_ex(button_img, button_pos, 0.0, 1.0, tint)
 
     # Microphone button
     if self._recording_audio:

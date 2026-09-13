@@ -1,5 +1,6 @@
 import pyray as rl
 from enum import IntEnum
+from pathlib import Path
 import openpilot.cereal.messaging as messaging
 from openpilot.system.ui.lib.application import gui_app
 from openpilot.system.ui.widgets import Widget
@@ -20,6 +21,24 @@ class MainState(IntEnum):
   HOME = 0
   SETTINGS = 1
   ONROAD = 2
+
+
+
+def _tesla_drive_preset_comma() -> bool:
+  try:
+    return ui_state.params.get_bool("TeslaDrivePreset")
+  except Exception:
+    try:
+      return Path("/data/params/d/TeslaDrivePreset").read_text().strip() == "1"
+    except Exception:
+      return False
+
+
+def _set_tesla_drive_preset(comma: bool) -> None:
+  try:
+    ui_state.params.put_bool("TeslaDrivePreset", comma)
+  except Exception:
+    Path("/data/params/d/TeslaDrivePreset").write_text("1" if comma else "0")
 
 
 class MainLayout(Widget):
@@ -115,9 +134,26 @@ class MainLayout(Widget):
     self.open_settings(PanelType.DEVICE)
 
   def _on_bookmark_clicked(self):
-    for service in ('bookmarkButton', 'userBookmark'):
-      msg = messaging.new_message(service, valid=True)
-      self._pm.send(service, msg)
+    # Toggle FSD <-> Comma snapshot onto Device params. Not two-way bound to Device UI.
+    p = ui_state.params
+    comma = not _tesla_drive_preset_comma()
+    if comma:
+      p.put_bool("TeslaFsdBridgeLat", False)
+      p.put_bool("TeslaFsdLongChill", False)
+      p.put_bool("TeslaKillNag", False)
+      p.put_bool("AlphaLongitudinalEnabled", True)
+      p.put_bool("TeslaKickAss", False)
+      p.put_bool("TeslaCatchUp", False)
+      p.put_bool("TeslaKeepClose", False)
+    else:
+      p.put_bool("TeslaFsdBridgeLat", True)
+      p.put_bool("TeslaFsdLongChill", True)
+      p.put_bool("TeslaKillNag", True)
+      p.put_bool("AlphaLongitudinalEnabled", False)
+      p.put_bool("TeslaKickAss", True)
+      p.put_bool("TeslaCatchUp", True)
+      p.put_bool("TeslaKeepClose", True)
+    _set_tesla_drive_preset(comma)
 
   def _on_onroad_clicked(self):
     self._sidebar.set_visible(not self._sidebar.is_visible)
