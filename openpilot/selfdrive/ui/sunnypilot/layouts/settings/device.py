@@ -459,9 +459,7 @@ class DeviceLayoutSP(DeviceLayout):
 
     bus1_radar = ui_state.params.get_bool("TeslaBus1Radar")
     self._debug_window_btn.action_item.mid_button.set_text("bus1:radar" if bus1_radar else "bus1:vehicle")
-    self._debug_window_btn.action_item.mid_button.set_button_style(
-      ButtonStyle.PRIMARY if bus1_radar else ButtonStyle.NORMAL
-    )
+    self._debug_window_btn.action_item.mid_button.set_button_style(ButtonStyle.NORMAL)
     self._debug_window_btn.action_item.mid_button.set_enabled(ui_state.is_offroad())
 
     kick_ass = ui_state.params.get_bool("TeslaKickAss")
