@@ -8,7 +8,8 @@ from openpilot.common.filter_simple import FirstOrderFilter
 from openpilot.common.params import Params
 from openpilot.selfdrive.locationd.calibrationd import HEIGHT_INIT
 from openpilot.selfdrive.ui.ui_state import ui_state
-from openpilot.system.ui.lib.application import gui_app
+from openpilot.system.ui.lib.application import FontWeight, gui_app
+from openpilot.system.ui.lib.text_measure import measure_text_cached
 from openpilot.system.ui.lib.shader_polygon import draw_polygon, Gradient
 from openpilot.system.ui.widgets import Widget
 
@@ -139,6 +140,8 @@ class ModelRenderer(Widget, ChevronMetrics, ModelRendererSP):
     if render_lead_indicator and radar_state:
       self._draw_lead_indicator()
       self.chevron_metrics.draw_lead_status(sm, radar_state, self._rect, self._lead_vehicles)
+
+    self._draw_radar_tracks(sm)
 
   def _update_raw_points(self, model):
     """Update raw 3D points from model data"""
@@ -313,6 +316,38 @@ class ModelRenderer(Widget, ChevronMetrics, ModelRendererSP):
         stops=[0.0, 0.5, 1.0],
       )
       draw_polygon(self._rect, self._path.projected_points, gradient=gradient)
+
+  def _draw_radar_tracks(self, sm):
+    if not getattr(ui_state, "tesla_radar_tracks", False):
+      return
+    if not sm.valid["radarTracks"]:
+      return
+
+    path_x = self._path.raw_points[:, 0] if self._path.raw_points.size else None
+    font = gui_app.font(FontWeight.SEMI_BOLD)
+    text_size = 64
+    pad_x, pad_y = 16, 8
+    bg = rl.Color(0, 0, 0, 130)
+
+    for pt in sm["radarTracks"].points:
+      d_rel = float(pt.dRel)
+      y_rel = float(pt.yRel)
+      if path_x is not None and path_x.size:
+        idx = self._get_path_length_idx(path_x, d_rel)
+        z = float(self._path.raw_points[idx, 2]) if idx < len(self._path.raw_points) else 0.0
+      else:
+        z = 0.0
+      screen = self._map_to_screen(d_rel, -y_rel + self._camera_offset, z + self._path_offset_z)
+      if screen is None:
+        continue
+
+      label = f"{int(round(d_rel))}:{abs(y_rel):.1f}"
+      tw = measure_text_cached(font, label, text_size).x
+      w = tw + pad_x * 2
+      h = text_size + pad_y * 2
+      box = rl.Rectangle(screen[0] - w / 2, screen[1] - h / 2, w, h)
+      rl.draw_rectangle_rounded(box, 0.25, 6, bg)
+      rl.draw_text_ex(font, label, rl.Vector2(box.x + pad_x, box.y + pad_y), text_size, 0, rl.WHITE)
 
   def _draw_lead_indicator(self):
     # Draw lead vehicles if available

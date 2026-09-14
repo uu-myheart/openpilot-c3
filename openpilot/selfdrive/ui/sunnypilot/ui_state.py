@@ -58,6 +58,7 @@ class UIStateSP:
     self.road_name_toggle: bool = False
     self.show_traffic_light: bool = False
     self.tesla_209_debug_window: bool = False
+    self.tesla_radar_tracks: bool = False
     self.rocket_fuel: bool = False
     self.speed_limit_mode = None
     self.standstill_timer: bool = False
@@ -173,6 +174,10 @@ class UIStateSP:
     self.road_name_toggle = self.params.get_bool("RoadNameToggle")
     self.show_traffic_light = self.params.get_bool("ShowTrafficLight")
     self.tesla_209_debug_window = self.params.get_bool("Tesla209DebugWindow")
+    try:
+      self.tesla_radar_tracks = self.params.get_bool("TeslaRadarTracks")
+    except Exception:
+      self.tesla_radar_tracks = False
     self.rocket_fuel = self.params.get_bool("RocketFuel")
     self.speed_limit_mode = self.params.get("SpeedLimitMode", return_default=True)
     self.standstill_timer = self.params.get_bool("StandstillTimer")

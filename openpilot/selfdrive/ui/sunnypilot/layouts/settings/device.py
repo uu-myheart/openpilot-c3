@@ -89,36 +89,35 @@ class DeviceLayoutSP(DeviceLayout):
       right_callback=self._handle_traffic_light,
     )
 
-    # Debug window + BUS 1 wiring; right slot unused
-    self._debug_window_btn = triple_button_item_sp(
-      left_text=lambda: "Debug window",
-      left_callback=self._handle_debug_window,
-      mid_text=lambda: "bus1:radar" if ui_state.params.get_bool("TeslaBus1Radar") else "bus1:vehicle",
-      mid_callback=self._handle_bus1_mode,
-      right_text=lambda: "",
-      right_callback=None,
-    )
-    self._debug_window_btn.action_item.right_button.set_visible(False)
-
-    self._keep_close_btn = triple_button_item_sp(
-      left_text=lambda: "Kick Ass",
-      left_callback=self._handle_kick_ass,
-      mid_text=lambda: "Catch Up",
-      mid_callback=self._handle_catch_up,
-      right_text=lambda: "Keep Close",
-      right_callback=self._handle_keep_close,
-    )
-
-    self._dynamic_t_follow_btn = triple_button_item_sp(
-      left_text=lambda: "Dynamic T Follow",
-      left_callback=self._handle_dynamic_t_follow,
+    self._radar_tracks_btn = triple_button_item_sp(
+      left_text=lambda: "Radar Tracks",
+      left_callback=self._handle_radar_tracks,
       mid_text=lambda: "",
       mid_callback=None,
       right_text=lambda: "",
       right_callback=None,
     )
-    self._dynamic_t_follow_btn.action_item.mid_button.set_visible(False)
-    self._dynamic_t_follow_btn.action_item.right_button.set_visible(False)
+    self._radar_tracks_btn.action_item.mid_button.set_visible(False)
+    self._radar_tracks_btn.action_item.right_button.set_visible(False)
+
+    # Debug window + BUS 1 wiring; right slot is Kick Ass
+    self._debug_window_btn = triple_button_item_sp(
+      left_text=lambda: "Debug window",
+      left_callback=self._handle_debug_window,
+      mid_text=lambda: "bus1:radar" if ui_state.params.get_bool("TeslaBus1Radar") else "bus1:vehicle",
+      mid_callback=self._handle_bus1_mode,
+      right_text=lambda: "Kick Ass",
+      right_callback=self._handle_kick_ass,
+    )
+
+    self._keep_close_btn = triple_button_item_sp(
+      left_text=lambda: "Dynamic T Follow",
+      left_callback=self._handle_dynamic_t_follow,
+      mid_text=lambda: "Catch Up",
+      mid_callback=self._handle_catch_up,
+      right_text=lambda: "Keep Close",
+      right_callback=self._handle_keep_close,
+    )
 
     self._t_follow_offset_row = dual_option_item_sp(
       left_title=lambda: "T Follow Start",
@@ -152,7 +151,7 @@ class DeviceLayoutSP(DeviceLayout):
     self._controls_separator_2 = (Spacer(90), LineSeparator(), Spacer(90))
     self._controls_separator_3 = (Spacer(10), LineSeparator(), Spacer(10))
     # Two empty button-height rows for swipe between the top controls and Debug window.
-    self._bus1_swipe_space = (Spacer(150), Spacer(150))
+    self._bus1_swipe_space = (Spacer(150), LineSeparator(), Spacer(150))
 
     def _clear_carparams(_value=None):
       ui_state.params.remove("CarParamsCache")
@@ -399,6 +398,17 @@ class DeviceLayoutSP(DeviceLayout):
     ui_state.params.put_bool("Tesla209DebugWindow", enabled)
 
   @staticmethod
+  def _handle_radar_tracks():
+    try:
+      enabled = not ui_state.params.get_bool("TeslaRadarTracks")
+    except Exception:
+      enabled = True
+    try:
+      ui_state.params.put_bool("TeslaRadarTracks", enabled)
+    except Exception:
+      pass
+
+  @staticmethod
   def _handle_bus1_mode():
     if not ui_state.is_offroad():
       return
@@ -496,6 +506,14 @@ class DeviceLayoutSP(DeviceLayout):
       ButtonStyle.PRIMARY if show_traffic_light else ButtonStyle.NORMAL
     )
 
+    try:
+      radar_tracks = ui_state.params.get_bool("TeslaRadarTracks")
+    except Exception:
+      radar_tracks = False
+    self._radar_tracks_btn.action_item.left_button.set_button_style(
+      ButtonStyle.PRIMARY if radar_tracks else ButtonStyle.NORMAL
+    )
+
     debug_window = ui_state.params.get_bool("Tesla209DebugWindow")
     self._debug_window_btn.action_item.left_button.set_button_style(
       ButtonStyle.PRIMARY if debug_window else ButtonStyle.NORMAL
@@ -507,8 +525,13 @@ class DeviceLayoutSP(DeviceLayout):
     self._debug_window_btn.action_item.mid_button.set_enabled(ui_state.is_offroad())
 
     kick_ass = ui_state.params.get_bool("TeslaKickAss")
-    self._keep_close_btn.action_item.left_button.set_button_style(
+    self._debug_window_btn.action_item.right_button.set_button_style(
       ButtonStyle.PRIMARY if kick_ass else ButtonStyle.NORMAL
+    )
+
+    dynamic_t_follow = ui_state.params.get_bool("TeslaDynamicTFollow")
+    self._keep_close_btn.action_item.left_button.set_button_style(
+      ButtonStyle.PRIMARY if dynamic_t_follow else ButtonStyle.NORMAL
     )
 
     catch_up = ui_state.params.get_bool("TeslaCatchUp")
@@ -521,11 +544,6 @@ class DeviceLayoutSP(DeviceLayout):
       ButtonStyle.PRIMARY if keep_close else ButtonStyle.NORMAL
     )
 
-    dynamic_t_follow = ui_state.params.get_bool("TeslaDynamicTFollow")
-    self._dynamic_t_follow_btn.action_item.left_button.set_button_style(
-      ButtonStyle.PRIMARY if dynamic_t_follow else ButtonStyle.NORMAL
-    )
-
     jerk_limit = ui_state.params.get_bool("TeslaFsdJerkLimit")
     self._jerk_limit_row.action_item.left_button.set_button_style(
       ButtonStyle.PRIMARY if jerk_limit else ButtonStyle.NORMAL
@@ -533,17 +551,14 @@ class DeviceLayoutSP(DeviceLayout):
 
     # Group rows 1-2, rows 3-4, and rows 5-7 with the same separators used by the rest of this page.
     placed = (self._always_offroad_btn, self._kill_nag_btn, *self._controls_separator_1,
-              self._overspeed_sim_btn, *self._bus1_swipe_space, self._debug_window_btn, self._keep_close_btn,
-              self._dynamic_t_follow_btn, self._t_follow_offset_row, self._t_follow_speed_row,
+              self._overspeed_sim_btn, *self._bus1_swipe_space, self._radar_tracks_btn, self._debug_window_btn, self._keep_close_btn,
+              self._t_follow_offset_row, self._t_follow_speed_row,
               *self._controls_separator_2,
               self._jerk_limit_row, self._accel_row, self._speed_row, *self._controls_separator_3)
     for item in placed:
       if self._scroller._items.__contains__(item):
         self._scroller._items.remove(item)
-    if ui_state.is_offroad() and not always_offroad:
-      insert_at = len(self._scroller._items) - 1
-    else:
-      insert_at = 0
+    insert_at = 0
     for offset, item in enumerate(placed):
       self._scroller._items.insert(insert_at + offset, item)
 
