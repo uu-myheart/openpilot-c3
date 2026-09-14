@@ -143,7 +143,6 @@ class MainLayout(Widget):
       p.put_bool("TeslaKillNag", False)
       p.put_bool("AlphaLongitudinalEnabled", True)
       p.put_bool("TeslaKickAss", False)
-      p.put_bool("TeslaCatchUp", False)
       p.put_bool("TeslaKeepClose", False)
     else:
       p.put_bool("TeslaFsdBridgeLat", True)
@@ -151,7 +150,6 @@ class MainLayout(Widget):
       p.put_bool("TeslaKillNag", True)
       p.put_bool("AlphaLongitudinalEnabled", False)
       p.put_bool("TeslaKickAss", True)
-      p.put_bool("TeslaCatchUp", True)
       p.put_bool("TeslaKeepClose", True)
     _set_tesla_drive_preset(comma)
 
