@@ -109,6 +109,45 @@ class DeviceLayoutSP(DeviceLayout):
       right_callback=self._handle_keep_close,
     )
 
+    self._dynamic_t_follow_btn = triple_button_item_sp(
+      left_text=lambda: "Dynamic T Follow",
+      left_callback=self._handle_dynamic_t_follow,
+      mid_text=lambda: "",
+      mid_callback=None,
+      right_text=lambda: "",
+      right_callback=None,
+    )
+    self._dynamic_t_follow_btn.action_item.mid_button.set_visible(False)
+    self._dynamic_t_follow_btn.action_item.right_button.set_visible(False)
+
+    self._t_follow_offset_row = dual_option_item_sp(
+      left_title=lambda: "T Follow Start",
+      left_param="TeslaDynamicTFollowOffsetStart",
+      right_title=lambda: "T Follow End",
+      right_param="TeslaDynamicTFollowOffsetEnd",
+      min_value=-200,
+      max_value=300,
+      value_change_step=5,
+      enabled=True,
+      use_float_scaling=True,
+      value_suffix=" s",
+    )
+    self._t_follow_speed_row = dual_option_item_sp(
+      left_title=lambda: "Speed Start",
+      left_param="TeslaDynamicTFollowSpeedStart",
+      right_title=lambda: "Speed End",
+      right_param="TeslaDynamicTFollowSpeedEnd",
+      min_value=0,
+      max_value=150,
+      value_change_step=5,
+      enabled=True,
+      left_min=0,
+      left_max=145,
+      right_min=5,
+      right_max=150,
+      value_suffix=" km/h",
+    )
+
     self._controls_separator_1 = (Spacer(10), LineSeparator(), Spacer(10))
     self._controls_separator_2 = (Spacer(90), LineSeparator(), Spacer(90))
     self._controls_separator_3 = (Spacer(10), LineSeparator(), Spacer(10))
@@ -382,6 +421,11 @@ class DeviceLayoutSP(DeviceLayout):
     ui_state.params.put_bool("TeslaKeepClose", enabled)
 
   @staticmethod
+  def _handle_dynamic_t_follow():
+    enabled = not ui_state.params.get_bool("TeslaDynamicTFollow")
+    ui_state.params.put_bool("TeslaDynamicTFollow", enabled)
+
+  @staticmethod
   def _handle_alpha_longitudinal():
     if ui_state.engaged:
       gui_app.push_widget(alert_dialog(tr("Disengage to Change Alpha Longitudinal")))
@@ -477,6 +521,11 @@ class DeviceLayoutSP(DeviceLayout):
       ButtonStyle.PRIMARY if keep_close else ButtonStyle.NORMAL
     )
 
+    dynamic_t_follow = ui_state.params.get_bool("TeslaDynamicTFollow")
+    self._dynamic_t_follow_btn.action_item.left_button.set_button_style(
+      ButtonStyle.PRIMARY if dynamic_t_follow else ButtonStyle.NORMAL
+    )
+
     jerk_limit = ui_state.params.get_bool("TeslaFsdJerkLimit")
     self._jerk_limit_row.action_item.left_button.set_button_style(
       ButtonStyle.PRIMARY if jerk_limit else ButtonStyle.NORMAL
@@ -485,6 +534,7 @@ class DeviceLayoutSP(DeviceLayout):
     # Group rows 1-2, rows 3-4, and rows 5-7 with the same separators used by the rest of this page.
     placed = (self._always_offroad_btn, self._kill_nag_btn, *self._controls_separator_1,
               self._overspeed_sim_btn, *self._bus1_swipe_space, self._debug_window_btn, self._keep_close_btn,
+              self._dynamic_t_follow_btn, self._t_follow_offset_row, self._t_follow_speed_row,
               *self._controls_separator_2,
               self._jerk_limit_row, self._accel_row, self._speed_row, *self._controls_separator_3)
     for item in placed:

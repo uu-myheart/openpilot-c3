@@ -1,11 +1,16 @@
 #!/usr/bin/env python3
 import os
+import threading
 import time
 import numpy as np
 from openpilot.cereal import log
 from opendbc.car.interfaces import ACCEL_MIN, ACCEL_MAX
 from openpilot.common.realtime import DT_MDL
 from openpilot.common.swaglog import cloudlog
+try:
+  from openpilot.common.params import Params
+except ImportError:
+  Params = None
 # WARNING: imports outside of constants will not trigger a rebuild
 from openpilot.selfdrive.modeld.constants import index_function
 from openpilot.selfdrive.controls.radard import _LEAD_ACCEL_TAU
@@ -77,6 +82,18 @@ def get_T_FOLLOW(personality=log.LongitudinalPersonality.standard):
     return 1.25
   else:
     raise NotImplementedError("Longitudinal personality not supported")
+
+
+T_FOLLOW_MIN = 0.3
+
+
+def apply_dynamic_t_follow(t_follow, v_ego, speed_start, speed_end, offset_start, offset_end):
+  lo = float(speed_start)
+  hi = float(speed_end)
+  if hi <= lo:
+    hi = lo + 1e-3
+  offset = float(np.interp(float(v_ego) * 3.6, [lo, hi], [float(offset_start), float(offset_end)]))
+  return max(t_follow + offset, T_FOLLOW_MIN)
 
 def get_stopped_equivalence_factor(v_lead):
   return (v_lead**2) / (2 * COMFORT_BRAKE)
@@ -217,6 +234,40 @@ class LongitudinalMpc:
     self.solver = AcadosOcpSolverCython(MODEL_NAME, ACADOS_SOLVER_TYPE, N)
     self.reset()
     self.source = LongitudinalPlanSource.cruise
+    self._param_store = Params() if Params is not None else None
+    self._dynamic_t_follow = False
+    self._tf_speed_start = 0.0
+    self._tf_speed_end = 120.0
+    self._tf_offset_start = -1.0
+    self._tf_offset_end = 2.0
+    self._tf_stop = threading.Event()
+    if self._param_store is not None:
+      self._refresh_dynamic_t_follow()
+      threading.Thread(target=self._tf_params_thread, daemon=True).start()
+
+  def _tf_params_thread(self):
+    while not self._tf_stop.wait(0.2):
+      self._refresh_dynamic_t_follow()
+
+  def _refresh_dynamic_t_follow(self):
+    if self._param_store is None:
+      return
+    try:
+      self._dynamic_t_follow = bool(self._param_store.get_bool("TeslaDynamicTFollow"))
+      speed_start = self._param_store.get("TeslaDynamicTFollowSpeedStart")
+      speed_end = self._param_store.get("TeslaDynamicTFollowSpeedEnd")
+      offset_start = self._param_store.get("TeslaDynamicTFollowOffsetStart")
+      offset_end = self._param_store.get("TeslaDynamicTFollowOffsetEnd")
+      if speed_start is not None:
+        self._tf_speed_start = float(speed_start)
+      if speed_end is not None:
+        self._tf_speed_end = float(speed_end)
+      if offset_start is not None:
+        self._tf_offset_start = float(offset_start)
+      if offset_end is not None:
+        self._tf_offset_end = float(offset_end)
+    except Exception:
+      pass
 
   def reset(self):
     self.solver.reset()
@@ -309,6 +360,10 @@ class LongitudinalMpc:
 
   def update(self, radarstate, personality=log.LongitudinalPersonality.standard):
     t_follow = get_T_FOLLOW(personality)
+    if self._dynamic_t_follow:
+      t_follow = apply_dynamic_t_follow(
+        t_follow, self.x0[1],
+        self._tf_speed_start, self._tf_speed_end, self._tf_offset_start, self._tf_offset_end)
 
     lead_xv_0 = self.process_lead(radarstate.leadOne)
     lead_xv_1 = self.process_lead(radarstate.leadTwo)
