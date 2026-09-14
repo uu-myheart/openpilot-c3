@@ -199,10 +199,18 @@ def get_custom_yrel(CP: structs.CarParams, CP_SP: structs.CarParamsSP, lead_dict
 
 
 
+def _radar_fallback_y_thresh(d_rel: float) -> float:
+  # |yRel| limit vs distance: 1.5 m at <=30 m, 2.5 m at >=100 m, linear in between
+  if d_rel <= 30.0:
+    return 1.5
+  if d_rel >= 100.0:
+    return 2.5
+  return 1.5 + (d_rel - 30.0) / 70.0
+
 def pick_radar_fallback_lead(tracks: dict[int, Track]) -> dict[str, Any] | None:
   candidates = [c for c in tracks.values()
                 if c.dRel > 0.75
-                and abs(c.yRel) <= 1.5
+                and abs(c.yRel) <= _radar_fallback_y_thresh(c.dRel)
                 and c.movingState in (1, 2)
                 and c.classification in (1, 2, 3)]
   if not candidates:
@@ -288,6 +296,10 @@ class RadarD:
     self.radar_state = log.RadarState.new_message()
     self.radar_state.mdMonoTime = sm.logMonoTime['modelV2']
     self.radar_state.radarErrors = rr.errors
+    try:
+      self.radar_state.radarFallbackTrackId = -1
+    except Exception:
+      pass
 
     if len(sm['modelV2'].velocity.x):
       model_v_ego = sm['modelV2'].velocity.x[0]
@@ -311,6 +323,10 @@ class RadarD:
         fallback = pick_radar_fallback_lead(self.tracks)
         if fallback is not None:
           self.radar_state.leadOne = fallback
+          try:
+            self.radar_state.radarFallbackTrackId = int(fallback["radarTrackId"])
+          except Exception:
+            pass
 
   def publish(self, pm: messaging.PubMaster):
     assert self.radar_state is not None

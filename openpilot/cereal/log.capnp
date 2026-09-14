@@ -733,6 +733,7 @@ struct RadarState @0x9a185389d6fdd05f {
 
   leadOne @3 :LeadData;
   leadTwo @4 :LeadData;
+  radarFallbackTrackId @14 :Int32 = -1;  # Tesla radar fallback target; -1 = inactive
 
   struct LeadData {
     dRel @0 :Float32;  # m from the front bumper of the car

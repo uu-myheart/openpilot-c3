@@ -318,7 +318,13 @@ class ModelRenderer(Widget, ChevronMetrics, ModelRendererSP):
       draw_polygon(self._rect, self._path.projected_points, gradient=gradient)
 
   def _draw_radar_tracks(self, sm):
-    if not getattr(ui_state, "tesla_radar_tracks", False):
+    show_all = bool(getattr(ui_state, "tesla_radar_tracks", False))
+    fallback_id = -1
+    try:
+      fallback_id = int(sm["radarState"].radarFallbackTrackId)
+    except Exception:
+      fallback_id = -1
+    if not show_all and fallback_id < 0:
       return
     if not sm.valid["radarTracks"]:
       return
@@ -328,8 +334,12 @@ class ModelRenderer(Widget, ChevronMetrics, ModelRendererSP):
     text_size = 64
     pad_x, pad_y = 16, 8
     bg = rl.Color(0, 0, 0, 130)
+    orange = rl.Color(255, 188, 0, 255)
 
     for pt in sm["radarTracks"].points:
+      is_fallback = fallback_id >= 0 and int(pt.trackId) == fallback_id
+      if not show_all and not is_fallback:
+        continue
       d_rel = float(pt.dRel)
       y_rel = float(pt.yRel)
       if path_x is not None and path_x.size:
@@ -347,7 +357,8 @@ class ModelRenderer(Widget, ChevronMetrics, ModelRendererSP):
       h = text_size + pad_y * 2
       box = rl.Rectangle(screen[0] - w / 2, screen[1] - h / 2, w, h)
       rl.draw_rectangle_rounded(box, 0.25, 6, bg)
-      rl.draw_text_ex(font, label, rl.Vector2(box.x + pad_x, box.y + pad_y), text_size, 0, rl.WHITE)
+      color = orange if is_fallback else rl.WHITE
+      rl.draw_text_ex(font, label, rl.Vector2(box.x + pad_x, box.y + pad_y), text_size, 0, color)
 
   def _draw_lead_indicator(self):
     # Draw lead vehicles if available
