@@ -1,3 +1,4 @@
+from pathlib import Path
 """
 Copyright (c) 2021-, Haibin Wen, sunnypilot, and a number of other contributors.
 
@@ -92,12 +93,11 @@ class DeviceLayoutSP(DeviceLayout):
     self._radar_tracks_btn = triple_button_item_sp(
       left_text=lambda: "Radar Tracks",
       left_callback=self._handle_radar_tracks,
-      mid_text=lambda: "",
-      mid_callback=None,
+      mid_text=lambda: "Radar Fallback",
+      mid_callback=self._handle_radar_fallback,
       right_text=lambda: "",
       right_callback=None,
     )
-    self._radar_tracks_btn.action_item.mid_button.set_visible(False)
     self._radar_tracks_btn.action_item.right_button.set_visible(False)
 
     # Debug window + BUS 1 wiring; right slot is Kick Ass
@@ -409,6 +409,20 @@ class DeviceLayoutSP(DeviceLayout):
       pass
 
   @staticmethod
+  def _handle_radar_fallback():
+    try:
+      enabled = not ui_state.params.get_bool("TeslaRadarFallback")
+    except Exception:
+      try:
+        enabled = Path("/data/params/d/TeslaRadarFallback").read_text().strip() != "1"
+      except Exception:
+        enabled = True
+    try:
+      ui_state.params.put_bool("TeslaRadarFallback", enabled)
+    except Exception:
+      Path("/data/params/d/TeslaRadarFallback").write_text("1" if enabled else "0")
+
+  @staticmethod
   def _handle_bus1_mode():
     if not ui_state.is_offroad():
       return
@@ -512,6 +526,16 @@ class DeviceLayoutSP(DeviceLayout):
       radar_tracks = False
     self._radar_tracks_btn.action_item.left_button.set_button_style(
       ButtonStyle.PRIMARY if radar_tracks else ButtonStyle.NORMAL
+    )
+    try:
+      radar_fallback = ui_state.params.get_bool("TeslaRadarFallback")
+    except Exception:
+      try:
+        radar_fallback = Path("/data/params/d/TeslaRadarFallback").read_text().strip() == "1"
+      except Exception:
+        radar_fallback = False
+    self._radar_tracks_btn.action_item.mid_button.set_button_style(
+      ButtonStyle.PRIMARY if radar_fallback else ButtonStyle.NORMAL
     )
 
     debug_window = ui_state.params.get_bool("Tesla209DebugWindow")

@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 import math
+import threading
+from pathlib import Path
 import numpy as np
 from collections import deque
 from typing import Any
@@ -61,13 +63,18 @@ class Track:
     self.K_C = kalman_params.C
     self.K_K = kalman_params.K
     self.kf = KF1D([[v_lead], [0.0]], self.K_A, self.K_C, self.K_K)
+    self.classification = 0
+    self.movingState = 0
 
-  def update(self, d_rel: float, y_rel: float, v_rel: float, v_lead: float):
+  def update(self, d_rel: float, y_rel: float, v_rel: float, v_lead: float,
+             classification: int = 0, moving_state: int = 0):
     # relative values, copy
     self.dRel = d_rel   # LONG_DIST
     self.yRel = y_rel   # -LAT_DIST
     self.vRel = v_rel   # REL_SPEED
     self.vLead = v_lead
+    self.classification = classification
+    self.movingState = moving_state
 
     # computed velocity and accelerations
     if self.cnt > 0:
@@ -191,6 +198,18 @@ def get_custom_yrel(CP: structs.CarParams, CP_SP: structs.CarParamsSP, lead_dict
   return lead_dict
 
 
+
+def pick_radar_fallback_lead(tracks: dict[int, Track]) -> dict[str, Any] | None:
+  candidates = [c for c in tracks.values()
+                if c.dRel > 0.75
+                and abs(c.yRel) <= 1.5
+                and c.movingState in (1, 2)
+                and c.classification in (1, 2, 3)]
+  if not candidates:
+    return None
+  return min(candidates, key=lambda c: c.dRel).get_RadarState()
+
+
 class RadarD:
   def __init__(self, CP: structs.CarParams, CP_SP: structs.CarParams, delay: float = 0.0):
     self.CP = CP
@@ -210,6 +229,25 @@ class RadarD:
 
     self.ready = False
 
+    self._radar_fallback = False
+    self._param_store = Params()
+    self._rf_stop = threading.Event()
+    self._refresh_radar_fallback()
+    threading.Thread(target=self._rf_params_thread, daemon=True).start()
+
+  def _rf_params_thread(self):
+    while not self._rf_stop.wait(0.2):
+      self._refresh_radar_fallback()
+
+  def _refresh_radar_fallback(self):
+    try:
+      self._radar_fallback = bool(self._param_store.get_bool("TeslaRadarFallback"))
+    except Exception:
+      try:
+        self._radar_fallback = Path("/data/params/d/TeslaRadarFallback").read_text().strip() == "1"
+      except Exception:
+        self._radar_fallback = False
+
   def update(self, sm: messaging.SubMaster, rr: car.RadarData):
     self.ready = sm.seen['modelV2']
 
@@ -218,7 +256,15 @@ class RadarD:
       self.v_ego_hist.append(self.v_ego)
       self.last_v_ego_frame = sm.recv_frame['carState']
 
-    ar_pts = {pt.trackId: [pt.dRel, pt.yRel, pt.vRel] for pt in rr.points}
+    ar_pts = {}
+    for pt in rr.points:
+      try:
+        classification = int(pt.classification)
+        moving_state = int(pt.movingState)
+      except Exception:
+        classification = 0
+        moving_state = 0
+      ar_pts[pt.trackId] = [pt.dRel, pt.yRel, pt.vRel, classification, moving_state]
 
     # *** remove missing points from meta data ***
     for ids in list(self.tracks.keys()):
@@ -235,7 +281,7 @@ class RadarD:
       # create the track if it doesn't exist or it's a new track
       if ids not in self.tracks:
         self.tracks[ids] = Track(ids, v_lead, self.kalman_params)
-      self.tracks[ids].update(rpt[0], rpt[1], rpt[2], v_lead)
+      self.tracks[ids].update(rpt[0], rpt[1], rpt[2], v_lead, rpt[3], rpt[4])
 
     # *** publish radarState ***
     self.radar_state_valid = sm.all_checks()
@@ -261,6 +307,10 @@ class RadarD:
                                           self.CP, self.CP_SP, low_speed_override=True)
       self.radar_state.leadTwo = get_lead(self.v_ego, self.ready, self.tracks, leads_v3[1], model_v_ego, self.lead_prob_filters[1].x,
                                           self.CP, self.CP_SP, low_speed_override=False)
+      if (not self.radar_state.leadOne.present) and (not self.radar_state.leadTwo.present) and self._radar_fallback:
+        fallback = pick_radar_fallback_lead(self.tracks)
+        if fallback is not None:
+          self.radar_state.leadOne = fallback
 
   def publish(self, pm: messaging.PubMaster):
     assert self.radar_state is not None
