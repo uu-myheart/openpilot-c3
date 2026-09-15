@@ -138,8 +138,14 @@ class ModelRenderer(Widget, ChevronMetrics, ModelRendererSP):
     self._draw_path(sm)
 
     if render_lead_indicator and radar_state:
-      self._draw_lead_indicator()
-      self.chevron_metrics.draw_lead_status(sm, radar_state, self._rect, self._lead_vehicles)
+      fallback_id = -1
+      try:
+        fallback_id = int(radar_state.radarFallbackTrackId)
+      except Exception:
+        fallback_id = -1
+      if fallback_id < 0:
+        self._draw_lead_indicator()
+        self.chevron_metrics.draw_lead_status(sm, radar_state, self._rect, self._lead_vehicles)
 
     self._draw_radar_tracks(sm)
 
