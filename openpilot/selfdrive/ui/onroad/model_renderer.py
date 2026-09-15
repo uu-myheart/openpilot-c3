@@ -361,7 +361,11 @@ class ModelRenderer(Widget, ChevronMetrics, ModelRendererSP):
       tw = measure_text_cached(font, label, text_size).x
       w = tw + pad_x * 2
       h = text_size + pad_y * 2
-      box = rl.Rectangle(screen[0] - w / 2, screen[1] - h / 2, w, h)
+      box_x = screen[0] - w / 2
+      box_y = screen[1] - h / 2
+      box_x = min(max(box_x, self._rect.x), self._rect.x + self._rect.width - w)
+      box_y = min(max(box_y, self._rect.y), self._rect.y + self._rect.height - h)
+      box = rl.Rectangle(box_x, box_y, w, h)
       rl.draw_rectangle_rounded(box, 0.25, 6, bg)
       color = orange if is_fallback else rl.WHITE
       rl.draw_text_ex(font, label, rl.Vector2(box.x + pad_x, box.y + pad_y), text_size, 0, color)
