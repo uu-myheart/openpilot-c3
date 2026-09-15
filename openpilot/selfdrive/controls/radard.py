@@ -200,12 +200,12 @@ def get_custom_yrel(CP: structs.CarParams, CP_SP: structs.CarParamsSP, lead_dict
 
 
 def _radar_fallback_y_thresh(d_rel: float) -> float:
-  # |yRel| limit vs distance: 2.0 m at <=30 m, 2.8 m at >=100 m, linear in between
+  # |yRel| limit vs distance: 1.8 m at <=30 m, 2.3 m at >=100 m, linear in between
   if d_rel <= 30.0:
-    return 2.0
+    return 1.8
   if d_rel >= 100.0:
-    return 2.8
-  return 2.0 + (d_rel - 30.0) / 70.0 * 0.8
+    return 2.3
+  return 1.8 + (d_rel - 30.0) / 70.0 * 0.5
 
 def pick_radar_fallback_lead(tracks: dict[int, Track]) -> dict[str, Any] | None:
   # MovingState: 1=MOVING 在动, 2=STOPPED 刚停; 0=不确定, 3=STANDING 一直停着
