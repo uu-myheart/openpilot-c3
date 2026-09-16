@@ -144,6 +144,7 @@ class MainLayout(Widget):
       p.put_bool("AlphaLongitudinalEnabled", True)
       p.put_bool("TeslaKickAss", False)
       p.put_bool("TeslaKeepClose", False)
+      p.put_bool("TeslaEarlyBrake", False)
     else:
       p.put_bool("TeslaFsdBridgeLat", True)
       p.put_bool("TeslaFsdLongChill", True)
@@ -151,6 +152,7 @@ class MainLayout(Widget):
       p.put_bool("AlphaLongitudinalEnabled", False)
       p.put_bool("TeslaKickAss", True)
       p.put_bool("TeslaKeepClose", True)
+      p.put_bool("TeslaEarlyBrake", True)
     _set_tesla_drive_preset(comma)
 
   def _on_onroad_clicked(self):

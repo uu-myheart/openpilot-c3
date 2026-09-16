@@ -95,10 +95,9 @@ class DeviceLayoutSP(DeviceLayout):
       left_callback=self._handle_radar_tracks,
       mid_text=lambda: "Radar Fallback",
       mid_callback=self._handle_radar_fallback,
-      right_text=lambda: "",
-      right_callback=None,
+      right_text=lambda: "Early Brake",
+      right_callback=self._handle_early_brake,
     )
-    self._radar_tracks_btn.action_item.right_button.set_visible(False)
 
     # Debug window + BUS 1 wiring; right slot is Kick Ass
     self._debug_window_btn = triple_button_item_sp(
@@ -409,6 +408,11 @@ class DeviceLayoutSP(DeviceLayout):
       pass
 
   @staticmethod
+  def _handle_early_brake():
+    enabled = not ui_state.params.get_bool("TeslaEarlyBrake")
+    ui_state.params.put_bool("TeslaEarlyBrake", enabled)
+
+  @staticmethod
   def _handle_radar_fallback():
     try:
       enabled = not ui_state.params.get_bool("TeslaRadarFallback")
@@ -536,6 +540,10 @@ class DeviceLayoutSP(DeviceLayout):
         radar_fallback = False
     self._radar_tracks_btn.action_item.mid_button.set_button_style(
       ButtonStyle.PRIMARY if radar_fallback else ButtonStyle.NORMAL
+    )
+    early_brake = ui_state.params.get_bool("TeslaEarlyBrake")
+    self._radar_tracks_btn.action_item.right_button.set_button_style(
+      ButtonStyle.PRIMARY if early_brake else ButtonStyle.NORMAL
     )
 
     debug_window = ui_state.params.get_bool("Tesla209DebugWindow")

@@ -459,6 +459,7 @@ struct CarStateSP @0xb86e6369214c01c8 {
   catchUpActive @9 :Bool;
   keepCloseActive @10 :Bool;  # Keep Close Start 正在用 Comma 写 209
   keepCloseStopActive @11 :Bool;  # Keep Close Stop 正在用 Comma 写 209
+  earlyBrakeActive @12 :Bool;
 }
 
 struct LiveMapDataSP @0xf416ec09499d9d19 {

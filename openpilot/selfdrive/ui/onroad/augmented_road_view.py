@@ -27,6 +27,7 @@ WIDE_CAM = VisionStreamType.VISION_STREAM_WIDE_ROAD
 DEFAULT_DEVICE_CAMERA = DEVICE_CAMERAS["tici", "ar0231"]
 
 KICK_ASS_BORDER_COLOR = rl.Color(0xF5, 0x9E, 0x0B, 0xFF)
+EARLY_BRAKE_BORDER_COLOR = rl.Color(0x55, 0x6B, 0x2F, 0xFF)
 
 
 BORDER_COLORS = {
@@ -118,7 +119,13 @@ class AugmentedRoadView(CameraView, AugmentedRoadViewSP):
     rl.draw_rectangle_lines_ex(rect, UI_BORDER_SIZE, rl.BLACK)
     border_roundness = 0.12
     kick_ass_active = ui_state.status == UIStatus.ENGAGED and ui_state.sm["carStateSP"].kickAssActive
-    border_color = KICK_ASS_BORDER_COLOR if kick_ass_active else BORDER_COLORS.get(ui_state.status, BORDER_COLORS[UIStatus.DISENGAGED])
+    early_brake_active = ui_state.status == UIStatus.ENGAGED and ui_state.sm["carStateSP"].earlyBrakeActive
+    if early_brake_active:
+      border_color = EARLY_BRAKE_BORDER_COLOR
+    elif kick_ass_active:
+      border_color = KICK_ASS_BORDER_COLOR
+    else:
+      border_color = BORDER_COLORS.get(ui_state.status, BORDER_COLORS[UIStatus.DISENGAGED])
     border_rect = rl.Rectangle(rect.x + UI_BORDER_SIZE, rect.y + UI_BORDER_SIZE,
                                rect.width - 2 * UI_BORDER_SIZE, rect.height - 2 * UI_BORDER_SIZE)
     rl.draw_rectangle_rounded_lines_ex(border_rect, border_roundness, 10, UI_BORDER_SIZE, border_color)
