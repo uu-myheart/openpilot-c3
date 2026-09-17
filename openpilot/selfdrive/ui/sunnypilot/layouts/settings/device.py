@@ -90,23 +90,13 @@ class DeviceLayoutSP(DeviceLayout):
       right_callback=self._handle_traffic_light,
     )
 
-    self._radar_tracks_btn = triple_button_item_sp(
-      left_text=lambda: "Radar Tracks",
-      left_callback=self._handle_radar_tracks,
-      mid_text=lambda: "Radar Fallback",
-      mid_callback=self._handle_radar_fallback,
-      right_text=lambda: "Early Brake",
-      right_callback=self._handle_early_brake,
-    )
-
-    # Debug window + BUS 1 wiring; right slot is Kick Ass
-    self._debug_window_btn = triple_button_item_sp(
-      left_text=lambda: "Debug window",
-      left_callback=self._handle_debug_window,
-      mid_text=lambda: "bus1:radar" if ui_state.params.get_bool("TeslaBus1Radar") else "bus1:vehicle",
-      mid_callback=self._handle_bus1_mode,
-      right_text=lambda: "Kick Ass",
-      right_callback=self._handle_kick_ass,
+    self._early_kick_keep_btn = triple_button_item_sp(
+      left_text=lambda: "Early Brake",
+      left_callback=self._handle_early_brake,
+      mid_text=lambda: "Kick Ass",
+      mid_callback=self._handle_kick_ass,
+      right_text=lambda: "Keep Close",
+      right_callback=self._handle_keep_close,
     )
 
     self._keep_close_btn = triple_button_item_sp(
@@ -114,8 +104,17 @@ class DeviceLayoutSP(DeviceLayout):
       left_callback=self._handle_dynamic_t_follow,
       mid_text=lambda: "Catch Up",
       mid_callback=self._handle_catch_up,
-      right_text=lambda: "Keep Close",
-      right_callback=self._handle_keep_close,
+      right_text=lambda: "bus1:radar" if ui_state.params.get_bool("TeslaBus1Radar") else "bus1:vehicle",
+      right_callback=self._handle_bus1_mode,
+    )
+
+    self._radar_tracks_btn = triple_button_item_sp(
+      left_text=lambda: "Radar Tracks",
+      left_callback=self._handle_radar_tracks,
+      mid_text=lambda: "Radar Fallback",
+      mid_callback=self._handle_radar_fallback,
+      right_text=lambda: "Debug window",
+      right_callback=self._handle_debug_window,
     )
 
     self._t_follow_offset_row = dual_option_item_sp(
@@ -146,11 +145,40 @@ class DeviceLayoutSP(DeviceLayout):
       value_suffix=" km/h",
     )
 
+    self._fallback_long_row = dual_option_item_sp(
+      left_title=lambda: "Long Start",
+      left_param="TeslaRadarFallbackLongStart",
+      right_title=lambda: "Long End",
+      right_param="TeslaRadarFallbackLongEnd",
+      min_value=0,
+      max_value=250,
+      value_change_step=5,
+      enabled=True,
+      left_min=0,
+      left_max=245,
+      right_min=5,
+      right_max=250,
+      value_suffix=" m",
+    )
+    self._fallback_lat_row = dual_option_item_sp(
+      left_title=lambda: "Lat Start",
+      left_param="TeslaRadarFallbackLatStart",
+      right_title=lambda: "Lat End",
+      right_param="TeslaRadarFallbackLatEnd",
+      min_value=50,
+      max_value=400,
+      value_change_step=5,
+      enabled=True,
+      use_float_scaling=True,
+      value_suffix=" m",
+    )
+
     self._controls_separator_1 = (Spacer(10), LineSeparator(), Spacer(10))
     self._controls_separator_2 = (Spacer(90), LineSeparator(), Spacer(90))
     self._controls_separator_3 = (Spacer(10), LineSeparator(), Spacer(10))
     # Two empty button-height rows for swipe between the top controls and Debug window.
     self._bus1_swipe_space = (Spacer(150), LineSeparator(), Spacer(150))
+    self._bus1_swipe_space_2 = (Spacer(150), LineSeparator(), Spacer(150))
 
     def _clear_carparams(_value=None):
       ui_state.params.remove("CarParamsCache")
@@ -524,6 +552,32 @@ class DeviceLayoutSP(DeviceLayout):
       ButtonStyle.PRIMARY if show_traffic_light else ButtonStyle.NORMAL
     )
 
+    early_brake = ui_state.params.get_bool("TeslaEarlyBrake")
+    self._early_kick_keep_btn.action_item.left_button.set_button_style(
+      ButtonStyle.PRIMARY if early_brake else ButtonStyle.NORMAL
+    )
+    kick_ass = ui_state.params.get_bool("TeslaKickAss")
+    self._early_kick_keep_btn.action_item.mid_button.set_button_style(
+      ButtonStyle.PRIMARY if kick_ass else ButtonStyle.NORMAL
+    )
+    keep_close = ui_state.params.get_bool("TeslaKeepClose")
+    self._early_kick_keep_btn.action_item.right_button.set_button_style(
+      ButtonStyle.PRIMARY if keep_close else ButtonStyle.NORMAL
+    )
+
+    dynamic_t_follow = ui_state.params.get_bool("TeslaDynamicTFollow")
+    self._keep_close_btn.action_item.left_button.set_button_style(
+      ButtonStyle.PRIMARY if dynamic_t_follow else ButtonStyle.NORMAL
+    )
+    catch_up = ui_state.params.get_bool("TeslaCatchUp")
+    self._keep_close_btn.action_item.mid_button.set_button_style(
+      ButtonStyle.PRIMARY if catch_up else ButtonStyle.NORMAL
+    )
+    bus1_radar = ui_state.params.get_bool("TeslaBus1Radar")
+    self._keep_close_btn.action_item.right_button.set_text("bus1:radar" if bus1_radar else "bus1:vehicle")
+    self._keep_close_btn.action_item.right_button.set_button_style(ButtonStyle.NORMAL)
+    self._keep_close_btn.action_item.right_button.set_enabled(ui_state.is_offroad())
+
     try:
       radar_tracks = ui_state.params.get_bool("TeslaRadarTracks")
     except Exception:
@@ -541,39 +595,9 @@ class DeviceLayoutSP(DeviceLayout):
     self._radar_tracks_btn.action_item.mid_button.set_button_style(
       ButtonStyle.PRIMARY if radar_fallback else ButtonStyle.NORMAL
     )
-    early_brake = ui_state.params.get_bool("TeslaEarlyBrake")
-    self._radar_tracks_btn.action_item.right_button.set_button_style(
-      ButtonStyle.PRIMARY if early_brake else ButtonStyle.NORMAL
-    )
-
     debug_window = ui_state.params.get_bool("Tesla209DebugWindow")
-    self._debug_window_btn.action_item.left_button.set_button_style(
+    self._radar_tracks_btn.action_item.right_button.set_button_style(
       ButtonStyle.PRIMARY if debug_window else ButtonStyle.NORMAL
-    )
-
-    bus1_radar = ui_state.params.get_bool("TeslaBus1Radar")
-    self._debug_window_btn.action_item.mid_button.set_text("bus1:radar" if bus1_radar else "bus1:vehicle")
-    self._debug_window_btn.action_item.mid_button.set_button_style(ButtonStyle.NORMAL)
-    self._debug_window_btn.action_item.mid_button.set_enabled(ui_state.is_offroad())
-
-    kick_ass = ui_state.params.get_bool("TeslaKickAss")
-    self._debug_window_btn.action_item.right_button.set_button_style(
-      ButtonStyle.PRIMARY if kick_ass else ButtonStyle.NORMAL
-    )
-
-    dynamic_t_follow = ui_state.params.get_bool("TeslaDynamicTFollow")
-    self._keep_close_btn.action_item.left_button.set_button_style(
-      ButtonStyle.PRIMARY if dynamic_t_follow else ButtonStyle.NORMAL
-    )
-
-    catch_up = ui_state.params.get_bool("TeslaCatchUp")
-    self._keep_close_btn.action_item.mid_button.set_button_style(
-      ButtonStyle.PRIMARY if catch_up else ButtonStyle.NORMAL
-    )
-
-    keep_close = ui_state.params.get_bool("TeslaKeepClose")
-    self._keep_close_btn.action_item.right_button.set_button_style(
-      ButtonStyle.PRIMARY if keep_close else ButtonStyle.NORMAL
     )
 
     jerk_limit = ui_state.params.get_bool("TeslaFsdJerkLimit")
@@ -583,8 +607,11 @@ class DeviceLayoutSP(DeviceLayout):
 
     # Group rows 1-2, rows 3-4, and rows 5-7 with the same separators used by the rest of this page.
     placed = (self._always_offroad_btn, self._kill_nag_btn, *self._controls_separator_1,
-              self._overspeed_sim_btn, *self._bus1_swipe_space, self._radar_tracks_btn, self._debug_window_btn, self._keep_close_btn,
+              self._overspeed_sim_btn, *self._bus1_swipe_space,
+              self._early_kick_keep_btn, self._keep_close_btn,
               self._t_follow_offset_row, self._t_follow_speed_row,
+              *self._bus1_swipe_space_2,
+              self._radar_tracks_btn, self._fallback_long_row, self._fallback_lat_row,
               *self._controls_separator_2,
               self._jerk_limit_row, self._accel_row, self._speed_row, *self._controls_separator_3)
     for item in placed:

@@ -199,20 +199,23 @@ def get_custom_yrel(CP: structs.CarParams, CP_SP: structs.CarParamsSP, lead_dict
 
 
 
-def _radar_fallback_y_thresh(d_rel: float) -> float:
-  # |yRel| limit vs distance: 1.8 m at <=30 m, 2.3 m at >=100 m, linear in between
-  if d_rel <= 30.0:
-    return 1.8
-  if d_rel >= 100.0:
-    return 2.3
-  return 1.8 + (d_rel - 30.0) / 70.0 * 0.5
+RADAR_FALLBACK_DREL_MIN = 0.75
 
-def pick_radar_fallback_lead(tracks: dict[int, Track]) -> dict[str, Any] | None:
+
+def _radar_fallback_y_thresh(d_rel: float, long_start: float, long_end: float,
+                             lat_start: float, lat_end: float) -> float:
+  lo = float(long_start)
+  hi = float(long_end)
+  if hi <= lo:
+    hi = lo + 1e-3
+  return float(np.interp(float(d_rel), [lo, hi], [float(lat_start), float(lat_end)]))
+
+def pick_radar_fallback_lead(tracks: dict[int, Track], long_start: float, long_end: float, lat_start: float, lat_end: float) -> dict[str, Any] | None:
   # MovingState: 1=MOVING 在动, 2=STOPPED 刚停; 0=不确定, 3=STANDING 一直停着
   # Class: 1=四轮车, 2=两轮车, 3=行人; 0=未知, 4=施工/固定结构
   candidates = [c for c in tracks.values()
-                if c.dRel > 0.75
-                and abs(c.yRel) <= _radar_fallback_y_thresh(c.dRel)]
+                if c.dRel > RADAR_FALLBACK_DREL_MIN
+                and abs(c.yRel) <= _radar_fallback_y_thresh(c.dRel, long_start, long_end, lat_start, lat_end)]
                 # and c.movingState in (1, 2)
                 # and c.classification in (1, 2, 3)]
   if not candidates:
@@ -240,6 +243,10 @@ class RadarD:
     self.ready = False
 
     self._radar_fallback = False
+    self._rf_long_start = 30.0
+    self._rf_long_end = 100.0
+    self._rf_lat_start = 1.8
+    self._rf_lat_end = 2.3
     self._param_store = Params()
     self._rf_stop = threading.Event()
     self._refresh_radar_fallback()
@@ -257,6 +264,21 @@ class RadarD:
         self._radar_fallback = Path("/data/params/d/TeslaRadarFallback").read_text().strip() == "1"
       except Exception:
         self._radar_fallback = False
+    try:
+      long_start = self._param_store.get("TeslaRadarFallbackLongStart")
+      long_end = self._param_store.get("TeslaRadarFallbackLongEnd")
+      lat_start = self._param_store.get("TeslaRadarFallbackLatStart")
+      lat_end = self._param_store.get("TeslaRadarFallbackLatEnd")
+      if long_start is not None:
+        self._rf_long_start = float(long_start)
+      if long_end is not None:
+        self._rf_long_end = float(long_end)
+      if lat_start is not None:
+        self._rf_lat_start = float(lat_start)
+      if lat_end is not None:
+        self._rf_lat_end = float(lat_end)
+    except Exception:
+      pass
 
   def update(self, sm: messaging.SubMaster, rr: car.RadarData):
     self.ready = sm.seen['modelV2']
@@ -322,7 +344,7 @@ class RadarD:
       self.radar_state.leadTwo = get_lead(self.v_ego, self.ready, self.tracks, leads_v3[1], model_v_ego, self.lead_prob_filters[1].x,
                                           self.CP, self.CP_SP, low_speed_override=False)
       if (not self.radar_state.leadOne.present) and (not self.radar_state.leadTwo.present) and self._radar_fallback:
-        fallback = pick_radar_fallback_lead(self.tracks)
+        fallback = pick_radar_fallback_lead(self.tracks, self._rf_long_start, self._rf_long_end, self._rf_lat_start, self._rf_lat_end)
         if fallback is not None:
           self.radar_state.leadOne = fallback
           try:
