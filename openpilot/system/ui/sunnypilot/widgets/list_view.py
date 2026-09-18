@@ -419,12 +419,14 @@ def button_item_sp(title: str | Callable[[], str], button_text: str | Callable[[
 
 
 class ButtonDualOptionActionSP(ItemAction):
-  def __init__(self, button_text, button_callback, min_option: OptionControlSP, max_option: OptionControlSP, enabled=True):
+  def __init__(self, button_text, button_callback, min_option: OptionControlSP, max_option: OptionControlSP, enabled=True,
+               button_enabled=None):
     super().__init__(width=0, enabled=enabled)
     self.left_button = Button(button_text, click_callback=button_callback, button_style=ButtonStyle.NORMAL, text_padding=0)
     self.left_button._border_radius = 15
     self.min_option = min_option
     self.max_option = max_option
+    self._button_enabled = button_enabled
 
   def set_touch_valid_callback(self, touch_callback):
     super().set_touch_valid_callback(touch_callback)
@@ -433,7 +435,10 @@ class ButtonDualOptionActionSP(ItemAction):
     self.max_option.set_touch_valid_callback(touch_callback)
 
   def _render(self, rect: rl.Rectangle):
-    self.left_button.set_enabled(self.enabled)
+    btn_en = self.enabled if self._button_enabled is None else self._button_enabled
+    if callable(btn_en):
+      btn_en = btn_en()
+    self.left_button.set_enabled(btn_en)
     spacing = 20
     available_width = rect.width - spacing * 2
     button_width = available_width * 0.28
@@ -475,7 +480,7 @@ def button_dual_option_item_sp(button_text, button_callback,
                                min_value, max_value, value_change_step=1,
                                enabled=True, min_min=None, min_max=None,
                                max_min=None, max_max=None, value_suffix="",
-                               use_float_scaling=False) -> ListItemSP:
+                               use_float_scaling=False, button_enabled=None) -> ListItemSP:
   def _label(title):
     def _cb(value):
       name = _resolve_value(title, "")
@@ -494,7 +499,7 @@ def button_dual_option_item_sp(button_text, button_callback,
     max_max if max_max is not None else max_value, value_change_step,
     enabled, None, None, 160, use_float_scaling, _label(max_title),
   )
-  action = ButtonDualOptionActionSP(button_text, button_callback, min_option, max_option, enabled)
+  action = ButtonDualOptionActionSP(button_text, button_callback, min_option, max_option, enabled, button_enabled)
   return ListItemSP(title="", action_item=action)
 
 

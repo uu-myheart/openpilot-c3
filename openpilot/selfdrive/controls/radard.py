@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 import math
 import threading
-from pathlib import Path
 import numpy as np
 from collections import deque
 from typing import Any
@@ -256,29 +255,25 @@ class RadarD:
     while not self._rf_stop.wait(0.2):
       self._refresh_radar_fallback()
 
+  def _rf_get_bool(self, key, default):
+    try:
+      return bool(self._param_store.get_bool(key))
+    except Exception:
+      return default
+
+  def _rf_get_float(self, key, default):
+    try:
+      v = self._param_store.get(key)
+      return float(v) if v is not None else default
+    except Exception:
+      return default
+
   def _refresh_radar_fallback(self):
-    try:
-      self._radar_fallback = bool(self._param_store.get_bool("TeslaRadarFallback"))
-    except Exception:
-      try:
-        self._radar_fallback = Path("/data/params/d/TeslaRadarFallback").read_text().strip() == "1"
-      except Exception:
-        self._radar_fallback = False
-    try:
-      long_start = self._param_store.get("TeslaRadarFallbackLongStart")
-      long_end = self._param_store.get("TeslaRadarFallbackLongEnd")
-      lat_start = self._param_store.get("TeslaRadarFallbackLatStart")
-      lat_end = self._param_store.get("TeslaRadarFallbackLatEnd")
-      if long_start is not None:
-        self._rf_long_start = float(long_start)
-      if long_end is not None:
-        self._rf_long_end = float(long_end)
-      if lat_start is not None:
-        self._rf_lat_start = float(lat_start)
-      if lat_end is not None:
-        self._rf_lat_end = float(lat_end)
-    except Exception:
-      pass
+    self._radar_fallback = self._rf_get_bool("TeslaRadarFallback", self._radar_fallback)
+    self._rf_long_start = self._rf_get_float("TeslaRadarFallbackLongStart", self._rf_long_start)
+    self._rf_long_end = self._rf_get_float("TeslaRadarFallbackLongEnd", self._rf_long_end)
+    self._rf_lat_start = self._rf_get_float("TeslaRadarFallbackLatStart", self._rf_lat_start)
+    self._rf_lat_end = self._rf_get_float("TeslaRadarFallbackLatEnd", self._rf_lat_end)
 
   def update(self, sm: messaging.SubMaster, rr: car.RadarData):
     self.ready = sm.seen['modelV2']
