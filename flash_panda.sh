@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-PROJECT_DIR="/data/sunnypilot"
+PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 FIRMWARE="$PROJECT_DIR/panda/board/obj/panda.bin.signed"
 MANAGER_PATTERN='^python3 ./manager.py$'
 
@@ -30,10 +30,13 @@ else
   echo "Manager is already stopped."
 fi
 
+export FIRMWARE
 python3 - <<'PY'
+import os
+
 from panda import Panda
 
-firmware = "/data/sunnypilot/panda/board/obj/panda.bin.signed"
+firmware = os.environ["FIRMWARE"]
 
 with Panda(cli=False) as p:
   print("Panda serial:", p.get_usb_serial())
