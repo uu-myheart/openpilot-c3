@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from collections.abc import Callable
 from openpilot.cereal import log
 from openpilot.selfdrive.ui.ui_state import ui_state
+from openpilot.sunnypilot.tesla_drive_preset import drive_preset_is_comma
 from openpilot.system.ui.lib.application import gui_app, FontWeight, MousePos, FONT_SCALE
 from openpilot.system.ui.lib.multilang import tr, tr_noop
 from openpilot.system.ui.lib.text_measure import measure_text_cached
@@ -170,13 +171,7 @@ class Sidebar(Widget, SidebarSP):
     # Home / FSD-Comma preset button
     flag_pressed = mouse_down and rl.check_collision_point_rec(mouse_pos, HOME_BTN)
     if ui_state.started:
-      try:
-        comma = ui_state.params.get_bool("TeslaDrivePreset")
-      except Exception:
-        try:
-          comma = open("/data/params/d/TeslaDrivePreset").read().strip() == "1"
-        except Exception:
-          comma = False
+      comma = drive_preset_is_comma(ui_state.params)
       label = "Comma" if comma else "FSD"
       font_size = 48
       text_size = measure_text_cached(self._font_bold, label, font_size)

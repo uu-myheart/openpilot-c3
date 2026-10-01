@@ -45,7 +45,6 @@ ROUTE_ROW_GAP = 64
 ROUTE_PADDING = 20
 ROUTE_LINE_WIDTH = 16.0
 VEHICLE_MARKER_RADIUS = 18.0
-VEHICLE_LOCATION_MAX_ACCURACY_METERS = 25.0
 VEHICLE_ROUTE_MAX_DISTANCE_METERS = 100.0
 METERS_PER_DEGREE = 111320.0
 ROUTE_TRAVELED_GRAY = rl.Color(120, 120, 120, 255)
@@ -100,7 +99,7 @@ class AmapNavRenderer(Widget):
     self._has_vehicle_location = bool(amap.hasVehicleLocation)
     self._vehicle_latitude = float(amap.vehicleLatitude)
     self._vehicle_longitude = float(amap.vehicleLongitude)
-    if self._has_vehicle_location and float(amap.vehicleLocationAccuracy) <= VEHICLE_LOCATION_MAX_ACCURACY_METERS:
+    if self._has_vehicle_location:
       self._update_vehicle_route_point()
     try:
       self._use_android_overspeed = ui_state.params.get_bool("AmapOverspeedUseAndroid")

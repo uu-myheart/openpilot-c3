@@ -7,6 +7,8 @@ from typing import Any
 from aiohttp import WSMsgType, web
 
 from openpilot.cereal import messaging
+from openpilot.common.params import Params
+from openpilot.sunnypilot.tesla_drive_preset import apply_drive_preset, drive_preset_is_comma
 
 logging.basicConfig(
   level=logging.INFO,
@@ -17,20 +19,8 @@ log = logging.getLogger("amap_navd")
 HOST = "0.0.0.0"
 PORT = 7766
 PATH = "/amap-navigation"
-CAN_POLL_INTERVAL = 0.2
 MAX_MESSAGE_SIZE = 32 * 1024
 ROUTE_REPUBLISH_INTERVAL = 5.0
-
-# Tesla UI_driverAssistMapData (BO_ 568 / 0x238) on vehicle bus1 (cereal src=1)
-UI_MAP_DATA_ADDR = 568
-UI_MAP_DATA_BUS = 1  # bus1 only (user requirement)
-# SG_ UI_navRouteActive : 29|1@1+ (intel) → byte 3, bit 5
-NAV_ROUTE_ACTIVE_BYTE = 3
-NAV_ROUTE_ACTIVE_SHIFT = 5
-
-# Tesla UI_locationStatus (BO_ 79 / 0x04F) on vehicle bus1.
-UI_LOCATION_STATUS_ADDR = 79
-VEHICLE_LOCATION_MAX_AGE_MS = 3000
 
 ACTION_BITS = {
   "STRAIGHT": 0x01,
@@ -76,29 +66,6 @@ def bounded_int(value: Any, default: int, low: int, high: int) -> int:
     return default
 
 
-def decode_nav_route_active(dat: bytes) -> int | None:
-  if len(dat) <= NAV_ROUTE_ACTIVE_BYTE:
-    return None
-  return (dat[NAV_ROUTE_ACTIVE_BYTE] >> NAV_ROUTE_ACTIVE_SHIFT) & 1
-
-
-def sign_extend(value: int, bits: int) -> int:
-  sign_bit = 1 << (bits - 1)
-  return value - (1 << bits) if value & sign_bit else value
-
-
-def decode_vehicle_location(dat: bytes) -> tuple[float, float, float] | None:
-  if len(dat) < 8:
-    return None
-  raw = int.from_bytes(dat[:8], "little")
-  latitude = sign_extend(raw & ((1 << 28) - 1), 28) * 1e-6
-  longitude = sign_extend((raw >> 28) & ((1 << 29) - 1), 29) * 1e-6
-  accuracy = ((raw >> 57) & 0x7F) * 0.2
-  if not (-90.0 <= latitude <= 90.0 and -180.0 <= longitude <= 180.0):
-    return None
-  return latitude, longitude, accuracy
-
-
 class AmapNavigationBridge:
   def __init__(self) -> None:
     self.pm = messaging.PubMaster(["amapNavigationState", "amapRouteGeometry"])
@@ -108,13 +75,9 @@ class AmapNavigationBridge:
     self.route: dict[str, Any] | None = None
     self.last_route_publish_monotonic = 0.0
     self.clients: set[web.WebSocketResponse] = set()
-    # None until first bus1 sample; track last confirmed active bit
-    self.prev_nav_route_active: int | None = None
-    self.vehicle_location: tuple[float, float, float] | None = None
-    self.vehicle_location_monotonic = 0.0
-
-    self.sm = messaging.SubMaster(["can"])
-
+    self.params = Params()
+    # None until the first readable accFollowDistanceSetting. True means the value is 6.
+    self.follow_distance_is_six: bool | None = None
 
   def accept(self, payload: str) -> str:
     document = json.loads(payload)
@@ -131,6 +94,37 @@ class AmapNavigationBridge:
       return "route"
 
     raise ValueError("unsupported navigation payload")
+
+  def apply_follow_distance_preset(self) -> None:
+    """Switch the FSD/Comma preset when accFollowDistanceSetting crosses 6."""
+    is_six = self._follow_distance_is_six(self.state.get("accFollowDistanceSetting"))
+    if is_six is None:
+      return
+    previous = self.follow_distance_is_six
+    self.follow_distance_is_six = is_six
+    if previous is None or previous == is_six:
+      return
+    want_comma = is_six
+    if drive_preset_is_comma(self.params) == want_comma:
+      return
+    try:
+      apply_drive_preset(self.params, want_comma)
+    except Exception as exc:  # noqa: BLE001 — a param write must not drop the navigation update
+      self.follow_distance_is_six = previous
+      log.warning("drive preset write failed: %s", exc)
+      return
+    log.info("acc follow distance -> %s, drive preset -> %s", "6" if is_six else "non-6", "Comma" if want_comma else "FSD")
+
+  @staticmethod
+  def _follow_distance_is_six(raw: Any) -> bool | None:
+    if isinstance(raw, bool):
+      return None
+    if isinstance(raw, float) and not raw.is_integer():
+      return None
+    try:
+      return int(raw) == 6
+    except (TypeError, ValueError):
+      return None
 
   @staticmethod
   def validate_route(source: dict[str, Any]) -> dict[str, Any]:
@@ -197,14 +191,17 @@ class AmapNavigationBridge:
     nav.isOverspeed = bool(source.get("isOverspeed", False))
     nav.warningLevel = {"NONE": 0, "WARNING": 1, "CRITICAL": 2}.get(source.get("warningLevel"), 0)
 
-    vehicle_location_age_ms = 0xFFFFFFFF if self.vehicle_location_monotonic == 0 else bounded_int(
-      (now - self.vehicle_location_monotonic) * 1000, 0xFFFFFFFF, 0, 0xFFFFFFFF,
-    )
-    has_vehicle_location = self.vehicle_location is not None and vehicle_location_age_ms <= VEHICLE_LOCATION_MAX_AGE_MS
-    nav.hasVehicleLocation = has_vehicle_location
-    nav.vehicleLocationAgeMs = vehicle_location_age_ms
-    if self.vehicle_location is not None:
-      nav.vehicleLatitude, nav.vehicleLongitude, nav.vehicleLocationAccuracy = self.vehicle_location
+    nav.vehicleLocationAgeMs = age_ms
+    try:
+      latitude = float(source.get("latitude"))
+      longitude = float(source.get("longitude"))
+    except (TypeError, ValueError):
+      nav.hasVehicleLocation = False
+    else:
+      nav.hasVehicleLocation = -90.0 <= latitude <= 90.0 and -180.0 <= longitude <= 180.0
+      if nav.hasVehicleLocation:
+        nav.vehicleLatitude = latitude
+        nav.vehicleLongitude = longitude
 
     source_lanes = source.get("lanes") if isinstance(source.get("lanes"), list) else []
     visible_lanes: list[tuple[dict[str, Any], int]] = []
@@ -245,7 +242,7 @@ class AmapNavigationBridge:
 
     try:
       self.pm.send("amapNavigationState", msg)
-    except Exception as exc:  # noqa: BLE001 — keep WS/CAN path alive if another publisher exists
+    except Exception as exc:  # noqa: BLE001 — keep the websocket alive if another publisher exists
       log.warning("cereal publish failed: %s", exc)
 
 
@@ -274,59 +271,8 @@ class AmapNavigationBridge:
     try:
       self.pm.send("amapRouteGeometry", msg)
       self.last_route_publish_monotonic = now
-    except Exception as exc:  # noqa: BLE001 — keep WS/CAN path alive if another publisher exists
+    except Exception as exc:  # noqa: BLE001 — keep the websocket alive if another publisher exists
       log.warning("route cereal publish failed: %s", exc)
-
-
-  def update_nav_route_active(self) -> None:
-    """Store the latest Tesla UI_navRouteActive value from CAN bus1."""
-    self.sm.update(0)
-
-    if not self.sm.updated["can"]:
-      return
-
-    for c in self.sm["can"]:
-      # User requirement: only use Tesla bus1.
-      if c.src != UI_MAP_DATA_BUS:
-        continue
-
-      if c.address == UI_MAP_DATA_ADDR:
-        bit = decode_nav_route_active(bytes(c.dat))
-        if bit is not None:
-          self.prev_nav_route_active = bit
-      elif c.address == UI_LOCATION_STATUS_ADDR:
-        location = decode_vehicle_location(bytes(c.dat))
-        if location is not None:
-          self.vehicle_location = location
-          self.vehicle_location_monotonic = time.monotonic()
-
-
-  async def broadcast_can_state(self) -> None:
-    if not self.clients or self.prev_nav_route_active is None:
-      return
-    payload = json.dumps({
-      "schemaVersion": 1,
-      "timestampMs": int(time.time() * 1000),
-      "data": {
-        "is_tesla_nav_active": bool(self.prev_nav_route_active),
-      },
-    })
-    dead: list[web.WebSocketResponse] = []
-    sent = 0
-    for ws in list(self.clients):
-      if ws.closed:
-        dead.append(ws)
-        continue
-      try:
-        await ws.send_str(payload)
-        sent += 1
-      except (ConnectionError, RuntimeError) as exc:
-        log.warning("send CAN state failed: %s", exc)
-        dead.append(ws)
-    for ws in dead:
-      self.clients.discard(ws)
-    if dead:
-      log.info("broadcast CAN state sent=%d dead=%d", sent, len(dead))
 
 
 async def run_server() -> None:
@@ -344,6 +290,7 @@ async def run_server() -> None:
           try:
             message_kind = bridge.accept(message.data)
             if message_kind == "state":
+              bridge.apply_follow_distance_preset()
               bridge.publish()
               bridge.publish_route()
             else:
@@ -367,18 +314,8 @@ async def run_server() -> None:
   await site.start()
   log.info("listening on ws://%s:%s%s", HOST, PORT, PATH)
 
-  async def can_monitor_loop() -> None:
-    """Send the latest Tesla CAN state to Android every 200 ms."""
-    while True:
-      bridge.update_nav_route_active()
-      await bridge.broadcast_can_state()
-      await asyncio.sleep(CAN_POLL_INTERVAL)
-
-
   try:
-    await asyncio.gather(
-      can_monitor_loop(),
-    )
+    await asyncio.Event().wait()
   finally:
     await runner.cleanup()
 
