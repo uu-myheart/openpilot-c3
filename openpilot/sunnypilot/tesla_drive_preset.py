@@ -35,6 +35,7 @@ def apply_drive_preset(params: Params, comma: bool) -> None:
     _put_bool(params, "TeslaKickAss", False)
     _put_bool(params, "TeslaKeepClose", False)
     _put_bool(params, "TeslaEarlyBrake", False)
+    _put_bool(params, "ExperimentalMode", True)
   else:
     _put_bool(params, "TeslaFsdBridgeLat", True)
     _put_bool(params, "TeslaFsdLongChill", True)
@@ -43,4 +44,5 @@ def apply_drive_preset(params: Params, comma: bool) -> None:
     _put_bool(params, "TeslaKickAss", True)
     _put_bool(params, "TeslaKeepClose", True)
     _put_bool(params, "TeslaEarlyBrake", True)
+    _put_bool(params, "ExperimentalMode", False)
   _put_bool(params, "TeslaDrivePreset", comma)
