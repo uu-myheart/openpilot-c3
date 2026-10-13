@@ -172,12 +172,37 @@ class DeviceLayoutSP(DeviceLayout):
     )
     self._debug_catchup_btn.action_item.right_button.set_visible(False)
 
-    self._controls_separator_1 = (Spacer(10), LineSeparator(), Spacer(10))
     self._controls_separator_2 = (Spacer(90), LineSeparator(), Spacer(90))
     self._controls_separator_3 = (Spacer(10), LineSeparator(), Spacer(10))
     # Two empty button-height rows for swipe between the top controls and Debug window.
     self._bus1_swipe_space = (Spacer(150), LineSeparator(), Spacer(150))
     self._bus1_swipe_space_2 = (Spacer(150), LineSeparator(), Spacer(150))
+    self._lane_manage_gap = (Spacer(150), LineSeparator(), Spacer(150))
+
+    self._lane_manage_btn = triple_button_item_sp(
+      left_text=lambda: "Lane Manage",
+      left_callback=self._handle_lane_manage,
+      mid_text=lambda: "",
+      mid_callback=None,
+      right_text=lambda: "",
+      right_callback=None,
+    )
+    self._lane_manage_btn.action_item.mid_button.set_visible(False)
+    self._lane_manage_btn.action_item.right_button.set_visible(False)
+
+    self._prevent_right_row = button_dual_option_item_sp(
+      button_text=lambda: "Prevent Right Change",
+      button_callback=self._handle_prevent_right,
+      min_title=lambda: "Start",
+      min_param="TeslaPreventRightDistanceStart",
+      max_title=lambda: "End",
+      max_param="TeslaPreventRightDistanceEnd",
+      min_value=0,
+      max_value=2000,
+      value_change_step=25,
+      enabled=True,
+      value_suffix=" m",
+    )
 
     def _clear_carparams(_value=None):
       ui_state.params.remove("CarParamsCache")
@@ -435,6 +460,16 @@ class DeviceLayoutSP(DeviceLayout):
       pass
 
   @staticmethod
+  def _handle_lane_manage():
+    enabled = not ui_state.params.get_bool("TeslaLaneManage")
+    ui_state.params.put_bool("TeslaLaneManage", enabled)
+
+  @staticmethod
+  def _handle_prevent_right():
+    enabled = not ui_state.params.get_bool("TeslaPreventRightChange")
+    ui_state.params.put_bool("TeslaPreventRightChange", enabled)
+
+  @staticmethod
   def _handle_early_brake():
     enabled = not ui_state.params.get_bool("TeslaEarlyBrake")
     ui_state.params.put_bool("TeslaEarlyBrake", enabled)
@@ -551,6 +586,15 @@ class DeviceLayoutSP(DeviceLayout):
       ButtonStyle.PRIMARY if show_traffic_light else ButtonStyle.NORMAL
     )
 
+    lane_manage = ui_state.params.get_bool("TeslaLaneManage")
+    self._lane_manage_btn.action_item.left_button.set_button_style(
+      ButtonStyle.PRIMARY if lane_manage else ButtonStyle.NORMAL
+    )
+    prevent_right = ui_state.params.get_bool("TeslaPreventRightChange")
+    self._prevent_right_row.action_item.left_button.set_button_style(
+      ButtonStyle.PRIMARY if prevent_right else ButtonStyle.NORMAL
+    )
+
     early_brake = ui_state.params.get_bool("TeslaEarlyBrake")
     self._early_kick_keep_btn.action_item.left_button.set_button_style(
       ButtonStyle.PRIMARY if early_brake else ButtonStyle.NORMAL
@@ -604,8 +648,9 @@ class DeviceLayoutSP(DeviceLayout):
     )
 
     # Group rows 1-2, rows 3-4, and rows 5-7 with the same separators used by the rest of this page.
-    placed = (self._always_offroad_btn, self._kill_nag_btn, *self._controls_separator_1,
+    placed = (self._always_offroad_btn, self._kill_nag_btn,
               self._overspeed_sim_btn, *self._bus1_swipe_space,
+              self._lane_manage_btn, self._prevent_right_row, *self._lane_manage_gap,
               self._early_kick_keep_btn,
               self._t_follow_offset_row, self._t_follow_speed_row,
               *self._bus1_swipe_space_2,
