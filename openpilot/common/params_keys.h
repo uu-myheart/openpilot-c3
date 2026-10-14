@@ -253,6 +253,7 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"TeslaEarlyBrake", {PERSISTENT | BACKUP, BOOL, "0"}},
     {"TeslaLaneManage", {PERSISTENT | BACKUP, BOOL, "0"}},
     {"TeslaPreventRightChange", {PERSISTENT | BACKUP, BOOL, "0"}},
+    {"TeslaPreventLeftChange", {PERSISTENT | BACKUP, BOOL, "0"}},
     {"TeslaPreventRightDistanceStart", {PERSISTENT | BACKUP, INT, "200"}},
     {"TeslaPreventRightDistanceEnd", {PERSISTENT | BACKUP, INT, "800"}},
     {"TeslaCatchUp", {PERSISTENT | BACKUP, BOOL, "0"}},

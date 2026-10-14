@@ -182,12 +182,11 @@ class DeviceLayoutSP(DeviceLayout):
     self._lane_manage_btn = triple_button_item_sp(
       left_text=lambda: "Lane Manage",
       left_callback=self._handle_lane_manage,
-      mid_text=lambda: "",
-      mid_callback=None,
+      mid_text=lambda: "Prevent Left Change",
+      mid_callback=self._handle_prevent_left,
       right_text=lambda: "",
       right_callback=None,
     )
-    self._lane_manage_btn.action_item.mid_button.set_visible(False)
     self._lane_manage_btn.action_item.right_button.set_visible(False)
 
     self._prevent_right_row = button_dual_option_item_sp(
@@ -470,6 +469,11 @@ class DeviceLayoutSP(DeviceLayout):
     ui_state.params.put_bool("TeslaPreventRightChange", enabled)
 
   @staticmethod
+  def _handle_prevent_left():
+    enabled = not ui_state.params.get_bool("TeslaPreventLeftChange")
+    ui_state.params.put_bool("TeslaPreventLeftChange", enabled)
+
+  @staticmethod
   def _handle_early_brake():
     enabled = not ui_state.params.get_bool("TeslaEarlyBrake")
     ui_state.params.put_bool("TeslaEarlyBrake", enabled)
@@ -593,6 +597,10 @@ class DeviceLayoutSP(DeviceLayout):
     prevent_right = ui_state.params.get_bool("TeslaPreventRightChange")
     self._prevent_right_row.action_item.left_button.set_button_style(
       ButtonStyle.PRIMARY if prevent_right else ButtonStyle.NORMAL
+    )
+    prevent_left = ui_state.params.get_bool("TeslaPreventLeftChange")
+    self._lane_manage_btn.action_item.mid_button.set_button_style(
+      ButtonStyle.PRIMARY if prevent_left else ButtonStyle.NORMAL
     )
 
     early_brake = ui_state.params.get_bool("TeslaEarlyBrake")
