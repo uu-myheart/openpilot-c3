@@ -283,6 +283,8 @@ class Car:
     controller.prevent_right_nav_has_turn = bool(nav.hasNextTurn)
     controller.prevent_right_nav_turn_type = int(nav.nextTurnType)
     controller.prevent_right_nav_distance_m = int(nav.nextTurnDistanceMeters)
+    # amap_navd packs recommended actions in the high byte. STRAIGHT is 0x01.
+    controller.lane_recommends_straight = any(int(lane.actionsMask) & 0x0100 for lane in nav.lanes)
 
   def controls_update(self, CS: car.CarState, CC: car.CarControl, CC_SP: custom.CarControlSP):
     """control update loop, driven by carControl"""
