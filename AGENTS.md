@@ -25,19 +25,13 @@
 任何的疑问需要做决定或者觉得不合理的地方，不要先开发，先停下来充分讨论，全都讨论清楚了再开发。
 
 ## 同步 sunnypilot
-
-把本仓库和 `sp/master` 对齐时按这个顺序做。冲突先讨论，用户同意后再改。没有用户要求时不提交。
-
-1. 主项目：`git fetch sp master`，然后 `git merge sp/master`。
-2. 看 `sp/master` 的 gitlink。子模块指针变了的，到对应子模块里同步到那个提交，不要追到比这次 `sp/master` 更新的 `origin/master`。
-3. 子模块有本地提交时，把 `sp/master` 的那个提交 merge 进来，保留本地特性（例如 panda 的老 C3 / STM32F4）。没有本地独有提交、且旧提交是新提交的祖先时，检出新提交即可。工作区还停在旧提交时不要 `git add` 子模块，那会把指针退回去。
-4. `uv.lock` 和 `panda/pyproject.toml` 的 opendbc 地址保持一致。主项目安装用 `opendbc_repo` 覆盖，不走锁文件里的 git 地址。
-5. 同步完成后，更新下面的日期和 commit。下次同步也要改这张表，不要只改代码不改记录。
-
-### 最近一次同步sunnypilot
 sunnypilot:https://github.com/sunnypilot/sunnypilot
 
-日期：2026-10-16
+本仓库从 sunnypilot 分支分叉而来，已经改过很多功能，并加入了很多自定义功能。最重要的是兼容 C3：C3 的 panda 用的是 STM32F4。官方 sunnypilot 只支持 C3X 和 C4（H7）。
+
+以后每次和 sunnypilot 同步，都要保留这些自定义功能。更要保留 C3 兼容，不能为了跟上官方而拆掉 F4 panda。冲突先讨论，用户同意后再改。没有用户要求时不提交。
+
+sync日期：2026-10-16
 
 主项目合并提交 `0efc5cfab`，对齐的 `sp/master` 是 `f7bc31f20`（`ci: no hook (#2055)`）。
 
