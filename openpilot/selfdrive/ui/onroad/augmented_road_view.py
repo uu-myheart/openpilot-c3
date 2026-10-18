@@ -28,6 +28,7 @@ DEFAULT_DEVICE_CAMERA = DEVICE_CAMERAS["tici", "ar0231"]
 
 KICK_ASS_BORDER_COLOR = rl.Color(0xF5, 0x9E, 0x0B, 0xFF)
 EARLY_BRAKE_BORDER_COLOR = rl.Color(0xEE, 0x63, 0x63, 0xFF)
+PREVENT_LANE_BORDER_COLOR = rl.Color(0x00, 0xC8, 0xC8, 0xFF)
 
 
 BORDER_COLORS = {
@@ -118,17 +119,22 @@ class AugmentedRoadView(CameraView, AugmentedRoadViewSP):
   def _draw_border(self, rect: rl.Rectangle):
     rl.draw_rectangle_lines_ex(rect, UI_BORDER_SIZE, rl.BLACK)
     border_roundness = 0.12
-    kick_ass_active = ui_state.status == UIStatus.ENGAGED and ui_state.sm["carStateSP"].kickAssActive
-    early_brake_active = ui_state.status == UIStatus.ENGAGED and ui_state.sm["carStateSP"].earlyBrakeActive
-    if early_brake_active:
-      border_color = EARLY_BRAKE_BORDER_COLOR
-    elif kick_ass_active:
-      border_color = KICK_ASS_BORDER_COLOR
+    car_state_sp = ui_state.sm["carStateSP"]
+    base_color = BORDER_COLORS.get(ui_state.status, BORDER_COLORS[UIStatus.DISENGAGED])
+    top_color = PREVENT_LANE_BORDER_COLOR if car_state_sp.preventEarlyRightActive or car_state_sp.preventEarlyLeftActive or car_state_sp.preventLeftOnStraightActive else base_color
+    if car_state_sp.earlyBrakeActive:
+      bottom_color = EARLY_BRAKE_BORDER_COLOR
+    elif car_state_sp.kickAssActive:
+      bottom_color = KICK_ASS_BORDER_COLOR
     else:
-      border_color = BORDER_COLORS.get(ui_state.status, BORDER_COLORS[UIStatus.DISENGAGED])
+      bottom_color = base_color
     border_rect = rl.Rectangle(rect.x + UI_BORDER_SIZE, rect.y + UI_BORDER_SIZE,
                                rect.width - 2 * UI_BORDER_SIZE, rect.height - 2 * UI_BORDER_SIZE)
-    rl.draw_rectangle_rounded_lines_ex(border_rect, border_roundness, 10, UI_BORDER_SIZE, border_color)
+    rl.draw_rectangle_rounded_lines_ex(border_rect, border_roundness, 10, UI_BORDER_SIZE, top_color)
+    split_y = int(rect.y + rect.height / 2)
+    rl.begin_scissor_mode(int(rect.x), split_y, int(rect.width), int(rect.y + rect.height) - split_y)
+    rl.draw_rectangle_rounded_lines_ex(border_rect, border_roundness, 10, UI_BORDER_SIZE, bottom_color)
+    rl.end_scissor_mode()
 
   def _switch_stream_if_needed(self, sm):
     if sm['selfdriveState'].experimentalMode and WIDE_CAM in self.available_streams:
