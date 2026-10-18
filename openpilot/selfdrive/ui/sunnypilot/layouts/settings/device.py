@@ -167,10 +167,9 @@ class DeviceLayoutSP(DeviceLayout):
       left_callback=self._handle_debug_window,
       mid_text=lambda: "Catch Up",
       mid_callback=self._handle_catch_up,
-      right_text=lambda: "",
-      right_callback=None,
+      right_text=lambda: "Disable Radar",
+      right_callback=self._handle_disable_radar,
     )
-    self._debug_catchup_btn.action_item.right_button.set_visible(False)
 
     self._controls_separator_1 = (Spacer(10), LineSeparator(), Spacer(10))
     self._controls_separator_2 = (Spacer(90), LineSeparator(), Spacer(90))
@@ -471,6 +470,11 @@ class DeviceLayoutSP(DeviceLayout):
     ui_state.params.put_bool("TeslaCatchUp", enabled)
 
   @staticmethod
+  def _handle_disable_radar():
+    enabled = not ui_state.params.get_bool("TeslaDisableRadar")
+    ui_state.params.put_bool("TeslaDisableRadar", enabled)
+
+  @staticmethod
   def _handle_keep_close():
     enabled = not ui_state.params.get_bool("TeslaKeepClose")
     ui_state.params.put_bool("TeslaKeepClose", enabled)
@@ -596,6 +600,10 @@ class DeviceLayoutSP(DeviceLayout):
     catch_up = ui_state.params.get_bool("TeslaCatchUp")
     self._debug_catchup_btn.action_item.mid_button.set_button_style(
       ButtonStyle.PRIMARY if catch_up else ButtonStyle.NORMAL
+    )
+    disable_radar = ui_state.params.get_bool("TeslaDisableRadar")
+    self._debug_catchup_btn.action_item.right_button.set_button_style(
+      ButtonStyle.PRIMARY if disable_radar else ButtonStyle.NORMAL
     )
 
     jerk_limit = ui_state.params.get_bool("TeslaFsdJerkLimit")

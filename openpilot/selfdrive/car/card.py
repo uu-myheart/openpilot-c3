@@ -306,6 +306,7 @@ class Car:
       self.dynamic_experimental_control = self.params.get_bool("DynamicExperimentalControl")
       self.v_cruise_helper.read_custom_set_speed_params()
       self.CI.CC.update_params(self.params)
+      self.RI.disable_radar = self.params.get_bool("TeslaDisableRadar")
 
       time.sleep(0.1)
 

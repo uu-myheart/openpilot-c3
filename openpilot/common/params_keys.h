@@ -242,6 +242,7 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"ShowTrafficLight", {PERSISTENT | BACKUP, BOOL, "0"}},
     {"Tesla209DebugWindow", {PERSISTENT | BACKUP, BOOL, "0"}},
     {"TeslaRadarTracks", {PERSISTENT | BACKUP, BOOL, "0"}},
+    {"TeslaDisableRadar", {PERSISTENT | BACKUP, BOOL, "0"}},
     {"TeslaRadarFallback", {PERSISTENT | BACKUP, BOOL, "0"}},
     {"TeslaRadarFallbackLongStart", {PERSISTENT | BACKUP, INT, "30"}},
     {"TeslaRadarFallbackLongEnd", {PERSISTENT | BACKUP, INT, "100"}},
