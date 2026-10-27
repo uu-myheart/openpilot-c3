@@ -61,6 +61,7 @@ class DebugWindowRenderer(Widget):
     self._tesla_209_values: tuple[tuple[str, str], ...] = ()
     self._comma_2b9_values: tuple[tuple[str, str], ...] = ()
     self._kick_ass_values: tuple[tuple[str, str], ...] = ()
+    self._scroll_values: tuple[tuple[str, str], ...] = ()
 
   def _update_state(self) -> None:
     self._enabled = (ui_state.CP is not None and ui_state.CP.brand == "tesla" and
@@ -91,6 +92,13 @@ class DebugWindowRenderer(Widget):
       ("Radius", radius_text),
     )
 
+    amap = ui_state.sm["amapNavigationState"]
+    if amap.hasSwcLeftScrollTicks:
+      scroll_text = str(int(amap.swcLeftScrollTicks))
+    else:
+      scroll_text = "—"
+    self._scroll_values = (("Left", scroll_text),)
+
   def _draw_panel(self, panel: rl.Rectangle, title: str, rows: tuple[tuple[str, str], ...]) -> None:
     rl.draw_rectangle_rounded(panel, 0.08, 10, rl.Color(0, 0, 0, 130))
     rl.draw_text_ex(self._font_semi_bold, title,
@@ -117,6 +125,8 @@ class DebugWindowRenderer(Widget):
 
     self._draw_panel(rl.Rectangle(comma_x, kick_ass_y, PANEL_WIDTH, PANEL_HEIGHT),
                      "Kick Ass", self._kick_ass_values)
+    self._draw_panel(rl.Rectangle(tesla_x, kick_ass_y, PANEL_WIDTH, PANEL_HEIGHT),
+                     "Scroll", self._scroll_values)
     self._draw_panel(rl.Rectangle(tesla_x, panel_y, PANEL_WIDTH, PANEL_HEIGHT),
                      "0x209", self._tesla_209_values)
     self._draw_panel(rl.Rectangle(comma_x, panel_y, PANEL_WIDTH, PANEL_HEIGHT),

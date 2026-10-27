@@ -503,6 +503,31 @@ def button_dual_option_item_sp(button_text, button_callback,
   return ListItemSP(title="", action_item=action)
 
 
+class LeftButtonActionSP(ItemAction):
+  """One toggle, same size and place as the left button on a button-plus-steppers row."""
+
+  def __init__(self, button_text, button_callback, enabled=True):
+    super().__init__(width=0, enabled=enabled)
+    self.left_button = Button(button_text, click_callback=button_callback, button_style=ButtonStyle.NORMAL, text_padding=0)
+    self.left_button._border_radius = 15
+
+  def set_touch_valid_callback(self, touch_callback):
+    super().set_touch_valid_callback(touch_callback)
+    self.left_button.set_touch_valid_callback(touch_callback)
+
+  def _render(self, rect: rl.Rectangle):
+    spacing = 20
+    available_width = rect.width - spacing * 2
+    button_width = available_width * 0.28
+    button_height = 150
+    button_y = rect.y + (rect.height - button_height) / 2
+    self.left_button.render(rl.Rectangle(rect.x, button_y, button_width, button_height))
+
+
+def left_button_item_sp(button_text, button_callback, enabled=True) -> ListItemSP:
+  return ListItemSP(title="", action_item=LeftButtonActionSP(button_text, button_callback, enabled))
+
+
 def dual_option_item_sp(left_title, left_param, right_title, right_param,
                         min_value, max_value, value_change_step=1,
                         enabled=True, use_float_scaling=False, on_value_changed=None,

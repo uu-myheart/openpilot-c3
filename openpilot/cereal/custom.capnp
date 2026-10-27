@@ -508,6 +508,9 @@ struct AmapNavigationState @0xcb9fd56c7057593a {
   vehicleLongitude @17 :Float64;
   vehicleLocationAccuracy @18 :Float32;
   vehicleLocationAgeMs @19 :UInt32;
+  hasSwcLeftScrollTicks @20 :Bool;
+  swcLeftScrollTicks @21 :Int16;
+  trafficLightCaptureCount @22 :UInt32;
 
   struct Lane {
     index @0 :UInt8;
@@ -567,4 +570,8 @@ struct CustomReserved18 @0xc86a3d38d13eb3ef {
 }
 
 struct CustomReserved19 @0xa4f1eb3323f5f582 {
+}
+
+struct TrafficLightCollect @0xb7e2c4a91d08f635 {
+  savedCount @0 :UInt32;
 }

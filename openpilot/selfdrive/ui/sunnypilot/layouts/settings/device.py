@@ -12,7 +12,7 @@ from openpilot.common.hardware import HARDWARE
 from openpilot.system.ui.lib.application import gui_app
 from openpilot.system.ui.lib.multilang import tr
 from openpilot.system.ui.sunnypilot.widgets.list_view import option_item_sp, multiple_button_item_sp, button_item_sp, \
-  dual_button_item_sp, dual_option_item_sp, triple_button_item_sp, button_dual_option_item_sp, Spacer
+  dual_button_item_sp, dual_option_item_sp, triple_button_item_sp, button_dual_option_item_sp, left_button_item_sp, Spacer
 from openpilot.system.ui.widgets import DialogResult
 from openpilot.system.ui.widgets.button import ButtonStyle
 from openpilot.system.ui.widgets.confirm_dialog import alert_dialog, ConfirmDialog
@@ -185,6 +185,11 @@ class DeviceLayoutSP(DeviceLayout):
       mid_callback=self._handle_prevent_early_left,
       right_text=lambda: "Prevent Early Right",
       right_callback=self._handle_prevent_early_right,
+    )
+
+    self._tl_collect_btn = left_button_item_sp(
+      button_text=lambda: "TL Collect",
+      button_callback=self._handle_tl_collect,
     )
 
     self._prevent_left_on_straight_row = button_dual_option_item_sp(
@@ -477,6 +482,11 @@ class DeviceLayoutSP(DeviceLayout):
     ui_state.params.put_bool("TeslaPreventLeftOnStraight", enabled)
 
   @staticmethod
+  def _handle_tl_collect():
+    enabled = not ui_state.params.get_bool("TeslaTlCollect")
+    ui_state.params.put_bool("TeslaTlCollect", enabled)
+
+  @staticmethod
   def _handle_early_brake():
     enabled = not ui_state.params.get_bool("TeslaEarlyBrake")
     ui_state.params.put_bool("TeslaEarlyBrake", enabled)
@@ -615,6 +625,11 @@ class DeviceLayoutSP(DeviceLayout):
       ButtonStyle.PRIMARY if prevent_left_on_straight else ButtonStyle.NORMAL
     )
 
+    tl_collect = ui_state.params.get_bool("TeslaTlCollect")
+    self._tl_collect_btn.action_item.left_button.set_button_style(
+      ButtonStyle.PRIMARY if tl_collect else ButtonStyle.NORMAL
+    )
+
     early_brake = ui_state.params.get_bool("TeslaEarlyBrake")
     self._early_kick_keep_btn.action_item.left_button.set_button_style(
       ButtonStyle.PRIMARY if early_brake else ButtonStyle.NORMAL
@@ -674,7 +689,7 @@ class DeviceLayoutSP(DeviceLayout):
     # Group rows 1-2, rows 3-4, and rows 5-7 with the same separators used by the rest of this page.
     placed = (self._always_offroad_btn, self._kill_nag_btn,
               self._overspeed_sim_btn, *self._bus1_swipe_space,
-              self._lane_manage_btn, self._prevent_left_on_straight_row, *self._lane_manage_gap,
+              self._lane_manage_btn, self._prevent_left_on_straight_row, self._tl_collect_btn, *self._lane_manage_gap,
               self._early_kick_keep_btn,
               self._t_follow_offset_row, self._t_follow_speed_row,
               *self._bus1_swipe_space_2,

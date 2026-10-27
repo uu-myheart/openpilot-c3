@@ -191,6 +191,14 @@ class AmapNavigationBridge:
     nav.isOverspeed = bool(source.get("isOverspeed", False))
     nav.warningLevel = {"NONE": 0, "WARNING": 1, "CRITICAL": 2}.get(source.get("warningLevel"), 0)
 
+    scroll = source.get("swcLeftScrollTicks")
+    if isinstance(scroll, bool) or not isinstance(scroll, int):
+      nav.hasSwcLeftScrollTicks = False
+      nav.swcLeftScrollTicks = 0
+    else:
+      nav.hasSwcLeftScrollTicks = True
+      nav.swcLeftScrollTicks = bounded_int(scroll, 0, -32768, 32767)
+
     nav.vehicleLocationAgeMs = age_ms
     try:
       latitude = float(source.get("latitude"))

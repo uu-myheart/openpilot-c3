@@ -55,6 +55,10 @@ def not_long_maneuver(started: bool, params: Params, CP: car.CarParams) -> bool:
 def qcomgps(started: bool, params: Params, CP: car.CarParams) -> bool:
   return started and not ublox_available()
 
+def traffic_light_collect(started: bool, params: Params, CP: car.CarParams) -> bool:
+  return params.get_bool("TeslaTlCollect")
+
+
 def always_run(started: bool, params: Params, CP: car.CarParams) -> bool:
   return True
 
@@ -181,6 +185,7 @@ procs += [
   #NativeProcess("mapd", Paths.mapd_root(), ["bash", "-c", f"{MAPD_PATH} > /dev/null 2>&1"], mapd_ready),
   #PythonProcess("mapd_manager", "openpilot.sunnypilot.mapd.mapd_manager", always_run),
   PythonProcess("amap_navd", "openpilot.sunnypilot.navigation.amap_navd", always_run),
+  PythonProcess("traffic_light_collect", "openpilot.sunnypilot.traffic_light_collect", traffic_light_collect),
 
   # locationd
   #NativeProcess("locationd_llk", "openpilot/sunnypilot/selfdrive/locationd", ["./locationd"], only_onroad),
