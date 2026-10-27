@@ -71,12 +71,7 @@ class Car:
 
   def __init__(self, CI=None, RI=None) -> None:
     self.can_sock = messaging.sub_sock('can', timeout=20)
-    self.sm = messaging.SubMaster(
-      ['pandaStates', 'carControl', 'onroadEvents', 'carControlSP', 'longitudinalPlanSP', 'amapNavigationState'],
-      ignore_alive=['amapNavigationState'],
-      ignore_avg_freq=['amapNavigationState'],
-      ignore_valid=['amapNavigationState'],
-    )
+    self.sm = messaging.SubMaster(['pandaStates', 'carControl', 'onroadEvents'] + ['carControlSP', 'longitudinalPlanSP'])
     self.pm = messaging.PubMaster(['sendcan', 'carState', 'carParams', 'carOutput', 'radarTracks'] + ['carParamsSP', 'carStateSP'])
 
     self.can_rcv_cum_timeout_counter = 0
@@ -270,17 +265,6 @@ class Car:
     cs_sp_send.carStateSP = CS_SP
     self.pm.send('carStateSP', cs_sp_send)
 
-  def _copy_prevent_right_nav(self) -> None:
-    nav = self.sm['amapNavigationState']
-    controller = self.CI.CC
-    controller.prevent_right_nav_valid = bool(self.sm.seen['amapNavigationState'] and self.sm.valid['amapNavigationState'])
-    controller.prevent_right_nav_connected = bool(nav.connected)
-    controller.prevent_right_nav_age_ms = int(nav.lastMessageAgeMs)
-    controller.prevent_right_nav_mode = str(nav.navigationMode)
-    controller.prevent_right_nav_has_turn = bool(nav.hasNextTurn)
-    controller.prevent_right_nav_turn_type = int(nav.nextTurnType)
-    controller.prevent_right_nav_distance_m = int(nav.nextTurnDistanceMeters)
-
   def controls_update(self, CS: car.CarState, CC: car.CarControl, CC_SP: custom.CarControlSP):
     """control update loop, driven by carControl"""
 
@@ -293,7 +277,6 @@ class Car:
 
     if self.sm.all_alive(['carControl']):
       # send car controls over can
-      self._copy_prevent_right_nav()
       now_nanos = self.can_log_mono_time if REPLAY else int(time.monotonic() * 1e9)
       self.last_actuators_output, can_sends = self.CI.apply(CC, convert_carControlSP(CC_SP), now_nanos)
       self.pm.send('sendcan', can_list_to_can_capnp(can_sends, msgtype='sendcan', valid=CS.canValid))
