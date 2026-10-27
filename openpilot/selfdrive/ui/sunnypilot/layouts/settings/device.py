@@ -177,6 +177,7 @@ class DeviceLayoutSP(DeviceLayout):
     # Two empty button-height rows for swipe between the top controls and Debug window.
     self._bus1_swipe_space = (Spacer(150), LineSeparator(), Spacer(150))
     self._bus1_swipe_space_2 = (Spacer(150), LineSeparator(), Spacer(150))
+    self._tl_collect_gap = (Spacer(150), LineSeparator(), Spacer(150))
 
     self._tl_collect_btn = left_button_item_sp(
       button_text=lambda: "TL Collect",
@@ -423,6 +424,11 @@ class DeviceLayoutSP(DeviceLayout):
     ui_state.params.put_bool("ShowTrafficLight", enabled)
 
   @staticmethod
+  def _handle_tl_collect():
+    enabled = not ui_state.params.get_bool("TeslaTlCollect")
+    ui_state.params.put_bool("TeslaTlCollect", enabled)
+
+  @staticmethod
   def _handle_debug_window():
     enabled = not ui_state.params.get_bool("Tesla209DebugWindow")
     ui_state.params.put_bool("Tesla209DebugWindow", enabled)
@@ -624,6 +630,7 @@ class DeviceLayoutSP(DeviceLayout):
     # Group rows 1-2, rows 3-4, and rows 5-7 with the same separators used by the rest of this page.
     placed = (self._always_offroad_btn, self._kill_nag_btn, *self._controls_separator_1,
               self._overspeed_sim_btn, *self._bus1_swipe_space,
+              self._tl_collect_btn, *self._tl_collect_gap,
               self._early_kick_keep_btn,
               self._t_follow_offset_row, self._t_follow_speed_row,
               *self._bus1_swipe_space_2,
