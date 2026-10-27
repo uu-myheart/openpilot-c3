@@ -282,9 +282,6 @@ class Car:
     controller.prevent_nav_distance_m = int(nav.nextTurnDistanceMeters)
     # amap_navd packs recommended actions in the high byte. STRAIGHT is 0x01.
     controller.lane_recommends_straight = any(int(lane.actionsMask) & 0x0100 for lane in nav.lanes)
-    # index 0 is the leftmost lane. Low byte is allowed actions; only LEFT is 0x02.
-    leftmost = min(nav.lanes, key=lambda lane: int(lane.index), default=None)
-    controller.leftmost_lane_is_only_left = leftmost is not None and (int(leftmost.actionsMask) & 0xFF) == 0x02
 
   def controls_update(self, CS: car.CarState, CC: car.CarControl, CC_SP: custom.CarControlSP):
     """control update loop, driven by carControl"""
