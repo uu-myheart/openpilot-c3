@@ -270,16 +270,16 @@ class Car:
     cs_sp_send.carStateSP = CS_SP
     self.pm.send('carStateSP', cs_sp_send)
 
-  def _copy_prevent_nav(self) -> None:
+  def _copy_prevent_right_nav(self) -> None:
     nav = self.sm['amapNavigationState']
     controller = self.CI.CC
-    controller.prevent_nav_valid = bool(self.sm.seen['amapNavigationState'] and self.sm.valid['amapNavigationState'])
-    controller.prevent_nav_connected = bool(nav.connected)
-    controller.prevent_nav_age_ms = int(nav.lastMessageAgeMs)
-    controller.prevent_nav_mode = str(nav.navigationMode)
-    controller.prevent_nav_has_turn = bool(nav.hasNextTurn)
-    controller.prevent_nav_turn_type = int(nav.nextTurnType)
-    controller.prevent_nav_distance_m = int(nav.nextTurnDistanceMeters)
+    controller.prevent_right_nav_valid = bool(self.sm.seen['amapNavigationState'] and self.sm.valid['amapNavigationState'])
+    controller.prevent_right_nav_connected = bool(nav.connected)
+    controller.prevent_right_nav_age_ms = int(nav.lastMessageAgeMs)
+    controller.prevent_right_nav_mode = str(nav.navigationMode)
+    controller.prevent_right_nav_has_turn = bool(nav.hasNextTurn)
+    controller.prevent_right_nav_turn_type = int(nav.nextTurnType)
+    controller.prevent_right_nav_distance_m = int(nav.nextTurnDistanceMeters)
     # amap_navd packs recommended actions in the high byte. STRAIGHT is 0x01.
     controller.lane_recommends_straight = any(int(lane.actionsMask) & 0x0100 for lane in nav.lanes)
 
@@ -295,7 +295,7 @@ class Car:
 
     if self.sm.all_alive(['carControl']):
       # send car controls over can
-      self._copy_prevent_nav()
+      self._copy_prevent_right_nav()
       now_nanos = self.can_log_mono_time if REPLAY else int(time.monotonic() * 1e9)
       self.last_actuators_output, can_sends = self.CI.apply(CC, convert_carControlSP(CC_SP), now_nanos)
       self.pm.send('sendcan', can_list_to_can_capnp(can_sends, msgtype='sendcan', valid=CS.canValid))

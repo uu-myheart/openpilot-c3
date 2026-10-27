@@ -28,7 +28,7 @@ DEFAULT_DEVICE_CAMERA = DEVICE_CAMERAS["tici", "ar0231"]
 
 KICK_ASS_BORDER_COLOR = rl.Color(0xF5, 0x9E, 0x0B, 0xFF)
 EARLY_BRAKE_BORDER_COLOR = rl.Color(0xEE, 0x63, 0x63, 0xFF)
-PREVENT_LANE_BORDER_COLOR = rl.Color(0x00, 0xC8, 0xC8, 0xFF)
+PREVENT_RIGHT_BORDER_COLOR = rl.Color(0x00, 0xC8, 0xC8, 0xFF)
 
 
 BORDER_COLORS = {
@@ -121,7 +121,7 @@ class AugmentedRoadView(CameraView, AugmentedRoadViewSP):
     border_roundness = 0.12
     car_state_sp = ui_state.sm["carStateSP"]
     base_color = BORDER_COLORS.get(ui_state.status, BORDER_COLORS[UIStatus.DISENGAGED])
-    top_color = PREVENT_LANE_BORDER_COLOR if car_state_sp.preventEarlyRightActive or car_state_sp.preventEarlyLeftActive or car_state_sp.preventLeftOnStraightActive else base_color
+    top_color = PREVENT_RIGHT_BORDER_COLOR if car_state_sp.preventRightActive or car_state_sp.preventLeftLaneChangeActive else base_color
     if car_state_sp.earlyBrakeActive:
       bottom_color = EARLY_BRAKE_BORDER_COLOR
     elif car_state_sp.kickAssActive:
