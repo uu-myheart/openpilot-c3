@@ -12,7 +12,7 @@ from openpilot.common.hardware import HARDWARE
 from openpilot.system.ui.lib.application import gui_app
 from openpilot.system.ui.lib.multilang import tr
 from openpilot.system.ui.sunnypilot.widgets.list_view import option_item_sp, multiple_button_item_sp, button_item_sp, \
-  dual_button_item_sp, dual_option_item_sp, triple_button_item_sp, button_dual_option_item_sp, left_button_item_sp, Spacer
+  dual_button_item_sp, dual_option_item_sp, triple_button_item_sp, button_dual_option_item_sp, Spacer
 from openpilot.system.ui.widgets import DialogResult
 from openpilot.system.ui.widgets.button import ButtonStyle
 from openpilot.system.ui.widgets.confirm_dialog import alert_dialog, ConfirmDialog
@@ -179,9 +179,11 @@ class DeviceLayoutSP(DeviceLayout):
     self._bus1_swipe_space_2 = (Spacer(150), LineSeparator(), Spacer(150))
     self._tl_collect_gap = (Spacer(150), LineSeparator(), Spacer(150))
 
-    self._tl_collect_btn = left_button_item_sp(
-      button_text=lambda: "TL Collect",
-      button_callback=self._handle_tl_collect,
+    self._tl_collect_btn = dual_button_item_sp(
+      left_text=lambda: "TL Collect",
+      left_callback=self._handle_tl_collect,
+      right_text=lambda: "Service Mode",
+      right_callback=self._handle_service_mode,
     )
 
     def _clear_carparams(_value=None):
@@ -427,6 +429,10 @@ class DeviceLayoutSP(DeviceLayout):
   def _handle_tl_collect():
     enabled = not ui_state.params.get_bool("TeslaTlCollect")
     ui_state.params.put_bool("TeslaTlCollect", enabled)
+
+  @staticmethod
+  def _handle_service_mode():
+    ui_state.params.put_bool("TeslaServiceModeRequest", True)
 
   @staticmethod
   def _handle_debug_window():
