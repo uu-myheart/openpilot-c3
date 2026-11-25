@@ -17,6 +17,7 @@ export QCOM_PRIORITY=12
 
 if [ -z "$AGNOS_VERSION" ]; then
   export AGNOS_VERSION="19.6"
+  #export AGNOS_VERSION="19.9"
 fi
 
 export STAGING_ROOT="/data/safe_staging"
