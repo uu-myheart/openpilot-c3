@@ -179,9 +179,11 @@ class DeviceLayoutSP(DeviceLayout):
     self._bus1_swipe_space_2 = (Spacer(150), LineSeparator(), Spacer(150))
     self._tl_collect_gap = (Spacer(150), LineSeparator(), Spacer(150))
 
-    self._tl_collect_btn = dual_button_item_sp(
-      left_text=lambda: "TL Collect",
-      left_callback=self._handle_tl_collect,
+    self._tl_collect_btn = triple_button_item_sp(
+      left_text=lambda: "ACC Speed",
+      left_callback=self._handle_custom_acc_speed,
+      mid_text=lambda: "TL Collect",
+      mid_callback=self._handle_tl_collect,
       right_text=lambda: "Service Mode",
       right_callback=self._handle_service_mode,
     )
@@ -426,6 +428,11 @@ class DeviceLayoutSP(DeviceLayout):
     ui_state.params.put_bool("ShowTrafficLight", enabled)
 
   @staticmethod
+  def _handle_custom_acc_speed():
+    enabled = not ui_state.params.get_bool("CustomAccSpeedEnabled")
+    ui_state.params.put_bool("CustomAccSpeedEnabled", enabled)
+
+  @staticmethod
   def _handle_tl_collect():
     enabled = not ui_state.params.get_bool("TeslaTlCollect")
     ui_state.params.put_bool("TeslaTlCollect", enabled)
@@ -572,8 +579,12 @@ class DeviceLayoutSP(DeviceLayout):
       ButtonStyle.PRIMARY if show_traffic_light else ButtonStyle.NORMAL
     )
 
-    tl_collect = ui_state.params.get_bool("TeslaTlCollect")
+    custom_acc_speed_enabled = ui_state.params.get_bool("CustomAccSpeedEnabled")
     self._tl_collect_btn.action_item.left_button.set_button_style(
+      ButtonStyle.PRIMARY if custom_acc_speed_enabled else ButtonStyle.NORMAL
+    )
+    tl_collect = ui_state.params.get_bool("TeslaTlCollect")
+    self._tl_collect_btn.action_item.mid_button.set_button_style(
       ButtonStyle.PRIMARY if tl_collect else ButtonStyle.NORMAL
     )
 
