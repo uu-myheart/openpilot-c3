@@ -12,7 +12,7 @@ from openpilot.common.hardware import HARDWARE
 from openpilot.system.ui.lib.application import gui_app
 from openpilot.system.ui.lib.multilang import tr
 from openpilot.system.ui.sunnypilot.widgets.list_view import option_item_sp, multiple_button_item_sp, button_item_sp, \
-  dual_button_item_sp, dual_option_item_sp, triple_button_item_sp, button_dual_option_item_sp, Spacer
+  dual_button_item_sp, dual_button_option_item_sp, dual_option_item_sp, triple_button_item_sp, button_dual_option_item_sp, Spacer
 from openpilot.system.ui.widgets import DialogResult
 from openpilot.system.ui.widgets.button import ButtonStyle
 from openpilot.system.ui.widgets.confirm_dialog import alert_dialog, ConfirmDialog
@@ -179,14 +179,24 @@ class DeviceLayoutSP(DeviceLayout):
     self._bus1_swipe_space_2 = (Spacer(150), LineSeparator(), Spacer(150))
     self._tl_collect_gap = (Spacer(150), LineSeparator(), Spacer(150))
 
-    self._tl_collect_btn = triple_button_item_sp(
+    self._acc_min_row = dual_button_option_item_sp(
       left_text=lambda: "ACC Speed",
       left_callback=self._handle_custom_acc_speed,
-      mid_text=lambda: "TL Collect",
-      mid_callback=self._handle_tl_collect,
-      right_text=lambda: "Service Mode",
-      right_callback=self._handle_service_mode,
+      right_text=lambda: "acc_min",
+      right_callback=self._handle_custom_acc_min,
+      option_param="CustomAccMinKph",
+      min_value=5,
+      max_value=140,
+      value_change_step=5,
     )
+    self._tl_service_btn = triple_button_item_sp(
+      left_text=lambda: "TL Collect",
+      left_callback=self._handle_tl_collect,
+      mid_text=lambda: "Service Mode",
+      mid_callback=self._handle_service_mode,
+      right_text="",
+    )
+    self._tl_service_btn.action_item.right_button.set_visible(False)
 
     def _clear_carparams(_value=None):
       ui_state.params.remove("CarParamsCache")
@@ -433,6 +443,11 @@ class DeviceLayoutSP(DeviceLayout):
     ui_state.params.put_bool("CustomAccSpeedEnabled", enabled)
 
   @staticmethod
+  def _handle_custom_acc_min():
+    enabled = not ui_state.params.get_bool("CustomAccMinEnabled")
+    ui_state.params.put_bool("CustomAccMinEnabled", enabled)
+
+  @staticmethod
   def _handle_tl_collect():
     enabled = not ui_state.params.get_bool("TeslaTlCollect")
     ui_state.params.put_bool("TeslaTlCollect", enabled)
@@ -580,11 +595,15 @@ class DeviceLayoutSP(DeviceLayout):
     )
 
     custom_acc_speed_enabled = ui_state.params.get_bool("CustomAccSpeedEnabled")
-    self._tl_collect_btn.action_item.left_button.set_button_style(
+    self._acc_min_row.action_item.left_button.set_button_style(
       ButtonStyle.PRIMARY if custom_acc_speed_enabled else ButtonStyle.NORMAL
     )
+    custom_acc_min_enabled = ui_state.params.get_bool("CustomAccMinEnabled")
+    self._acc_min_row.action_item.right_button.set_button_style(
+      ButtonStyle.PRIMARY if custom_acc_min_enabled else ButtonStyle.NORMAL
+    )
     tl_collect = ui_state.params.get_bool("TeslaTlCollect")
-    self._tl_collect_btn.action_item.mid_button.set_button_style(
+    self._tl_service_btn.action_item.left_button.set_button_style(
       ButtonStyle.PRIMARY if tl_collect else ButtonStyle.NORMAL
     )
 
@@ -647,7 +666,7 @@ class DeviceLayoutSP(DeviceLayout):
     # Group rows 1-2, rows 3-4, and rows 5-7 with the same separators used by the rest of this page.
     placed = (self._always_offroad_btn, self._kill_nag_btn, *self._controls_separator_1,
               self._overspeed_sim_btn, *self._bus1_swipe_space,
-              self._tl_collect_btn, *self._tl_collect_gap,
+              self._acc_min_row, self._tl_service_btn, *self._tl_collect_gap,
               self._early_kick_keep_btn,
               self._t_follow_offset_row, self._t_follow_speed_row,
               *self._bus1_swipe_space_2,

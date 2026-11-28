@@ -151,6 +151,37 @@ class TripleButtonActionSP(ItemAction):
       btn.render(rl.Rectangle(rect.x + i * (button_width + button_spacing), button_y, button_width, button_height))
 
 
+class DualButtonOptionActionSP(ItemAction):
+  def __init__(self, left_text, right_text, left_callback, right_callback, option: OptionControlSP, enabled=True):
+    super().__init__(width=0, enabled=enabled)
+    self.left_button = Button(left_text, click_callback=left_callback, button_style=ButtonStyle.NORMAL, text_padding=0)
+    self.right_button = Button(right_text, click_callback=right_callback, button_style=ButtonStyle.NORMAL, text_padding=0)
+    self.left_button._border_radius = self.right_button._border_radius = 15
+    self.option = option
+
+  def set_touch_valid_callback(self, touch_callback):
+    super().set_touch_valid_callback(touch_callback)
+    self.left_button.set_touch_valid_callback(touch_callback)
+    self.right_button.set_touch_valid_callback(touch_callback)
+    self.option.set_touch_valid_callback(touch_callback)
+
+  def _render(self, rect: rl.Rectangle):
+    spacing = 20
+    item_width = (rect.width - spacing * 2) / 3
+    button_height = 150
+    button_y = rect.y + (rect.height - button_height) / 2
+
+    self.left_button.set_enabled(self.enabled)
+    self.right_button.set_enabled(self.enabled)
+    self.left_button.render(rl.Rectangle(rect.x, button_y, item_width, button_height))
+    self.right_button.render(rl.Rectangle(rect.x + item_width + spacing, button_y, item_width, button_height))
+
+    chrome = BUTTON_WIDTH * 2 + BUTTON_SPACING * 2 + CONTAINER_PADDING * 2
+    self.option.label_width = max(100, int(item_width - chrome))
+    option_x = rect.x + 2 * (item_width + spacing)
+    self.option.render(rl.Rectangle(option_x, rect.y, item_width, rect.height))
+
+
 class MultipleButtonActionSP(MultipleButtonAction):
   def __init__(self, buttons: Sequence[str | Callable[[], str]], button_width: int, selected_index: int = 0, callback: Callable | None = None,
                param: str | None = None):
@@ -560,6 +591,21 @@ def dual_button_item_sp(left_text: str | Callable[[], str], right_text: str | Ca
                         enabled: bool | Callable[[], bool] = True, border_radius: int = 15) -> ListItemSP:
   action = DualButtonActionSP(left_text, right_text, left_callback, right_callback, enabled, border_radius)
   return ListItemSP(title="", description=description, action_item=action)
+
+
+def dual_button_option_item_sp(left_text, right_text, left_callback, right_callback,
+                               option_param, min_value, max_value, value_change_step=1,
+                               enabled=True) -> ListItemSP:
+  option = OptionControlSP(
+    option_param,
+    min_value,
+    max_value,
+    value_change_step,
+    enabled,
+    label_width=160,
+  )
+  action = DualButtonOptionActionSP(left_text, right_text, left_callback, right_callback, option, enabled)
+  return ListItemSP(title="", action_item=action)
 
 
 def triple_button_item_sp(left_text, mid_text, right_text, left_callback=None, mid_callback=None, right_callback=None,
