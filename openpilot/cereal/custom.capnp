@@ -391,6 +391,9 @@ struct CarControlSP @0xa5cd762cd951a455 {
   intelligentCruiseButtonManagement @4 :IntelligentCruiseButtonManagement;
   cancelFsdAutoTurnSignal @5 :Bool;
   kickAssNavigationBlocked @6 :Bool;
+  amapSpeedCameraValid @7 :Bool;
+  amapSpeedCameraLimitKph @8 :Int16;
+  amapSpeedCameraDistanceMeters @9 :Int32;
 
   struct Param {
     key @0 :Text;
