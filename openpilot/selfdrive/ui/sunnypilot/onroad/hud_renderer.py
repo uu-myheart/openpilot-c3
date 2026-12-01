@@ -20,6 +20,7 @@ from openpilot.selfdrive.ui.sunnypilot.onroad.speed_renderer import SpeedRendere
 from openpilot.selfdrive.ui.sunnypilot.onroad.traffic_light import TrafficLightRenderer
 from openpilot.selfdrive.ui.sunnypilot.onroad.debug_window import DebugWindowRenderer
 from openpilot.selfdrive.ui.sunnypilot.onroad.catch_up_badge import CatchUpBadgeRenderer
+from openpilot.selfdrive.ui.sunnypilot.onroad.auto_speed_decrease_badge import AutoSpeedDecreaseBadgeRenderer
 from openpilot.selfdrive.ui.ui_state import ui_state, UIStatus
 from openpilot.selfdrive.ui.onroad.hud_renderer import HudRenderer, UI_CONFIG, FONT_SIZES, COLORS, CRUISE_DISABLED_CHAR
 from openpilot.system.ui.lib.application import gui_app
@@ -44,6 +45,7 @@ class HudRendererSP(HudRenderer):
     self.traffic_light_renderer = TrafficLightRenderer()
     self.debug_window_renderer = DebugWindowRenderer()
     self.catch_up_badge_renderer = CatchUpBadgeRenderer()
+    self.auto_speed_decrease_badge_renderer = AutoSpeedDecreaseBadgeRenderer()
     self._torque_bar = TorqueBar(scale=3.0, always=True)
 
     self.pcm_cruise_speed: bool = True
@@ -158,3 +160,4 @@ class HudRendererSP(HudRenderer):
     self.amap_nav_renderer.draw_overspeed_film(rect)
     self.debug_window_renderer.render(rect)
     self.catch_up_badge_renderer.render(rect)
+    self.auto_speed_decrease_badge_renderer.render(rect)

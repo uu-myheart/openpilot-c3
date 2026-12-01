@@ -189,14 +189,16 @@ class DeviceLayoutSP(DeviceLayout):
       max_value=140,
       value_change_step=5,
     )
-    self._auto_speed_increase_btn = triple_button_item_sp(
+    self._auto_speed_row = dual_button_option_item_sp(
       left_text=lambda: "Auto Speed +",
       left_callback=self._handle_custom_acc_auto_speed_increase,
-      mid_text="",
-      right_text="",
+      right_text=lambda: "Auto Speed -",
+      right_callback=self._handle_custom_acc_auto_speed_decrease,
+      option_param="CustomAccAutoSpeedDecreaseMarginM",
+      min_value=0,
+      max_value=500,
+      value_change_step=10,
     )
-    self._auto_speed_increase_btn.action_item.mid_button.set_visible(False)
-    self._auto_speed_increase_btn.action_item.right_button.set_visible(False)
 
     self._tl_service_btn = triple_button_item_sp(
       left_text=lambda: "TL Collect",
@@ -462,6 +464,11 @@ class DeviceLayoutSP(DeviceLayout):
     ui_state.params.put_bool("CustomAccAutoSpeedIncreaseEnabled", enabled)
 
   @staticmethod
+  def _handle_custom_acc_auto_speed_decrease():
+    enabled = not ui_state.params.get_bool("CustomAccAutoSpeedDecreaseEnabled")
+    ui_state.params.put_bool("CustomAccAutoSpeedDecreaseEnabled", enabled)
+
+  @staticmethod
   def _handle_tl_collect():
     enabled = not ui_state.params.get_bool("TeslaTlCollect")
     ui_state.params.put_bool("TeslaTlCollect", enabled)
@@ -617,8 +624,12 @@ class DeviceLayoutSP(DeviceLayout):
       ButtonStyle.PRIMARY if custom_acc_min_enabled else ButtonStyle.NORMAL
     )
     custom_acc_auto_speed_increase_enabled = ui_state.params.get_bool("CustomAccAutoSpeedIncreaseEnabled")
-    self._auto_speed_increase_btn.action_item.left_button.set_button_style(
+    self._auto_speed_row.action_item.left_button.set_button_style(
       ButtonStyle.PRIMARY if custom_acc_auto_speed_increase_enabled else ButtonStyle.NORMAL
+    )
+    custom_acc_auto_speed_decrease_enabled = ui_state.params.get_bool("CustomAccAutoSpeedDecreaseEnabled")
+    self._auto_speed_row.action_item.right_button.set_button_style(
+      ButtonStyle.PRIMARY if custom_acc_auto_speed_decrease_enabled else ButtonStyle.NORMAL
     )
     tl_collect = ui_state.params.get_bool("TeslaTlCollect")
     self._tl_service_btn.action_item.left_button.set_button_style(
@@ -684,7 +695,7 @@ class DeviceLayoutSP(DeviceLayout):
     # Group rows 1-2, rows 3-4, and rows 5-7 with the same separators used by the rest of this page.
     placed = (self._always_offroad_btn, self._kill_nag_btn, *self._controls_separator_1,
               self._overspeed_sim_btn, *self._bus1_swipe_space,
-              self._acc_min_row, self._auto_speed_increase_btn, self._tl_service_btn, *self._tl_collect_gap,
+              self._acc_min_row, self._auto_speed_row, self._tl_service_btn, *self._tl_collect_gap,
               self._early_kick_keep_btn,
               self._t_follow_offset_row, self._t_follow_speed_row,
               *self._bus1_swipe_space_2,
