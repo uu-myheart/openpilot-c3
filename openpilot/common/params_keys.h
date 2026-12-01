@@ -263,6 +263,7 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"CustomAccSpeedEnabled", {PERSISTENT | BACKUP, BOOL, "0"}},
     {"CustomAccMinEnabled", {PERSISTENT | BACKUP, BOOL, "1"}},
     {"CustomAccMinKph", {PERSISTENT | BACKUP, INT, "60"}},
+    {"CustomAccAutoSpeedIncreaseEnabled", {PERSISTENT | BACKUP, BOOL, "1"}},
     {"TeslaTlCollect", {PERSISTENT | BACKUP, BOOL, "1"}},
     {"TeslaServiceModeRequest", {CLEAR_ON_MANAGER_START | CLEAR_ON_ONROAD_TRANSITION, BOOL, "0"}},
     {"TeslaCatchUp", {PERSISTENT | BACKUP, BOOL, "0"}},
